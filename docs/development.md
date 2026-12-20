@@ -25,7 +25,8 @@ Install the Android SDK packages and accept their licenses:
 ```sh
 yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses
 sdkmanager --sdk_root="$ANDROID_HOME" "cmdline-tools;latest" \
-  "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+  "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0" \
+  "platform-tools"
 ```
 
 - `android-commandlinetools` provides the first `sdkmanager`. It installs its
@@ -34,10 +35,11 @@ sdkmanager --sdk_root="$ANDROID_HOME" "cmdline-tools;latest" \
 - `sdkmanager` prints a warning that it is deprecated in favor of
   `android sdk`, the new Android CLI in the same folder. The commands above
   still install everything.
-- tailcat-kotlin builds with JDK 21 and Android SDK 36 with Build Tools
-  36.0.0. Its Gradle, 8.14.3, cannot run on a newer JDK, and a version manager
-  such as mise can set `JAVA_HOME` to one in every new prompt. The Gradle
-  commands below therefore set `JAVA_HOME` to JDK 21 themselves.
+- The app compiles against Android 37.0, which its AndroidX libraries
+  require; tailcat-kotlin's own build uses 36.
+- tailcat-kotlin's Gradle, 8.14.3, cannot run on a newer JDK than 21, and a
+  version manager such as mise can set `JAVA_HOME` to one in every new prompt.
+  The Gradle commands below therefore set `JAVA_HOME` to JDK 21 themselves.
 - Homebrew's `tailcat` was v0.7.0 on 2026-12-20, behind the v0.8.0 release.
   Happy runs 0.7.0 with tailcat-kotlin, so it works for the spikes, but 0.7.0
   has no `--qr` or `--log` flags.
@@ -46,7 +48,7 @@ Check the tools:
 
 ```sh
 /usr/libexec/java_home -v 21  # the JDK 21 folder
-android sdk list  # build-tools 36.0.0, platforms android-36, platform-tools
+android sdk list  # build-tools 36.0.0, platforms 36 and 37.0, platform-tools
 adb version
 ```
 
@@ -72,11 +74,17 @@ git clone https://github.com/tailscale/tailcat.git
 git clone https://github.com/slopus/tailcat-kotlin.git
 ```
 
-tailcat-kotlin publishes no artifact yet. Build its JVM and Android variants
-into the local Maven repository, `~/.m2/repository/io/tailcat`, before
-anything that depends on it. The Linux variants are left out: the project
-publishes them from Linux. The first run downloads Gradle and takes about four
-minutes.
+tailcat-kotlin publishes no artifact yet. The app uses its JVM jar, built
+from a pinned commit with one fix and committed under
+`android/vendor/maven`, so neither you nor CI needs to build it. Rebuild it
+only to move to a newer commit:
+
+```sh
+~/src/github/kite/android/tools/tailcat/build.sh
+```
+
+The Spike A example app is built from the tailcat-kotlin clone, which needs it
+in the local Maven repository first:
 
 ```sh
 cd ~/src/github/tailcat-kotlin
@@ -120,6 +128,37 @@ npm test
 For a test daemon next to the real one, set `KITE_HOME` to a folder under
 `.context/`: its settings, socket and logs then live there. `KITE_MODEL` sets
 the model for new turns.
+
+## App
+
+Build it, run its tests and install it on the phone connected by USB:
+
+```sh
+cd ~/src/github/kite/android
+export JAVA_HOME=$(/usr/libexec/java_home -v 21)
+./gradlew :app:testDebugUnitTest :app:installDebug
+```
+
+The first build downloads Gradle 9.8.1 and the libraries. The app is signed
+with the debug key in `~/.android`, which stays on this Mac.
+
+To pair, run `kite pair` on the Mac and tap **Scan QR code** in the app. The
+scanner is Google Play services' own, so the app needs no camera permission.
+Over USB, the link can also be opened directly:
+
+```sh
+adb shell am start -a android.intent.action.VIEW -d "'<link from kite pair>'"
+```
+
+`LiveDaemonTest` runs the app's connection code on the Mac against a real
+daemon: it pairs, starts a session, answers an approval and reconnects. It
+needs a root with a `demo` folder whose `.claude/settings.json` asks before
+`printf`, as `"permissions": { "ask": ["Bash(printf:*)"] }`:
+
+```sh
+./gradlew :app:testDebugUnitTest --tests '*LiveDaemonTest' \
+  -Pkite.pairLink='<link from kite pair>'
+```
 
 ## Workflow
 

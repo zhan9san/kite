@@ -141,6 +141,7 @@ test("tool titles name the most useful input", () => {
   assert.equal(toolTitle("Grep", { pattern: "TODO" }), "Grep: TODO");
   assert.equal(toolTitle("Bash", { command: "a\nb" }), "Bash: a");
   assert.equal(toolTitle("Mystery", {}), "Mystery");
+  assert.equal(toolTitle("AskUserQuestion", { questions: [{ question: "Which word?" }] }), "Question: Which word?");
 });
 
 test("a turn you stopped is not shown as a failure", () => {

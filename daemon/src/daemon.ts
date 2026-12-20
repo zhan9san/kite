@@ -365,18 +365,31 @@ export class Daemon {
   }
 }
 
+/** A phone that has sent nothing for this long is gone; the app pings every 20 seconds. */
+export const SILENCE_MS = 70_000;
+
 /** One phone connected through `kite pipe`. */
 export class PhoneLink {
   readonly device: Device;
   private readonly daemon: Daemon;
   private readonly socket: Socket;
   private readonly subscriber: Subscriber;
+  private lastHeard = Date.now();
+  private readonly watchdog: NodeJS.Timeout;
 
   constructor(daemon: Daemon, socket: Socket, device: Device) {
     this.daemon = daemon;
     this.socket = socket;
     this.device = device;
     this.subscriber = (session, seq, body) => this.write({ v: PROTOCOL_VERSION, type: "event", session, seq, body });
+    // A phone that loses its network sends no goodbye, and Tailcat keeps `kite pipe` open.
+    this.watchdog = setInterval(() => {
+      if (Date.now() - this.lastHeard > SILENCE_MS) {
+        this.daemon.log.info(`${device.name} went quiet; closing its connection`);
+        this.close();
+      }
+    }, 10_000);
+    this.watchdog.unref();
   }
 
   write(frame: Frame): void {
@@ -388,10 +401,12 @@ export class PhoneLink {
   }
 
   closed(): void {
+    clearInterval(this.watchdog);
     this.daemon.manager.unsubscribe(this.subscriber);
   }
 
   async handle(line: string): Promise<void> {
+    this.lastHeard = Date.now();
     let frame: Frame;
     try {
       frame = parseFrame(line);

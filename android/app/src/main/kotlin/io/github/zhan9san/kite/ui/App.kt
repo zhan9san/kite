@@ -1,0 +1,79 @@
+package io.github.zhan9san.kite.ui
+
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.zhan9san.kite.KiteViewModel
+import io.github.zhan9san.kite.Link
+import io.github.zhan9san.kite.R
+import io.github.zhan9san.kite.Screen
+
+@Composable
+fun KiteTheme(content: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    val context = LocalContext.current
+    val colors = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        dark -> darkColorScheme()
+        else -> lightColorScheme()
+    }
+    MaterialTheme(colorScheme = colors, content = content)
+}
+
+@Composable
+fun KiteApp(model: KiteViewModel, onFinish: () -> Unit) {
+    val screen by model.screen.collectAsStateWithLifecycle()
+    val message by model.message.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+
+    LaunchedEffect(message) {
+        val text = message ?: return@LaunchedEffect
+        model.message.value = null
+        snackbar.showSnackbar(text)
+    }
+
+    BackHandler(enabled = screen != Screen.Sessions && screen != Screen.Pair) {
+        if (!model.back()) onFinish()
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        when (val current = screen) {
+            Screen.Pair -> PairScreen(model)
+            Screen.Sessions -> SessionsScreen(model)
+            is Screen.NewSession -> NewSessionScreen(model, current.path)
+            is Screen.Chat -> ChatScreen(model)
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+/** "Connected", "Connecting…" or why it is offline. */
+@Composable
+fun connectionLabel(state: Link.State): String = when (state) {
+    Link.State.Connected -> stringResource(R.string.connected)
+    Link.State.Connecting -> stringResource(R.string.connecting)
+    Link.State.Offline -> stringResource(R.string.offline)
+    is Link.State.Failed -> stringResource(R.string.offline_because, state.message)
+}
+
+/** "5 minutes ago", in the phone's language. */
+fun ago(millis: Long): String =
+    android.text.format.DateUtils.getRelativeTimeSpanString(millis, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString()
