@@ -388,8 +388,10 @@ Kotlin with Jetpack Compose.
   70 seconds, since a phone that loses its network sends no goodbye.
 - **Pairing:** Google Play services' code scanner reads the QR code, so the
   app needs no camera permission. The link can also be pasted or opened.
-- **Install:** sideloaded on your own phone, package `io.github.zhan9san.kite`,
-  signed with a key kept on the Mac and never committed.
+- **Install:** sideloaded from `kite.apk` on the GitHub release, package
+  `io.github.zhan9san.kite`. It is signed with Kite's release key, which is
+  kept on the Mac and in the repository's Actions secrets and never
+  committed. Debug builds are a separate app, `io.github.zhan9san.kite.debug`.
 - **Language:** English, with every string in resource files so other
   languages can be added.
 - **Approvals:** milestone 1 relies on the phone's lock screen. Fingerprint or

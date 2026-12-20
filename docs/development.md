@@ -138,15 +138,29 @@ npm run check
 npm test
 ```
 
-### Releasing the daemon
+### Releasing
 
-1. Set the new version in `daemon/package.json` and merge it to `main`.
-2. On a `main` that matches `origin/main`, tag it and push the tag:
-   `git tag v0.2.0 && git push origin v0.2.0`.
-3. In `zhan9san/homebrew-tap`, set `url` in `Formula/kite.rb` to the new tag's
-   tarball and `sha256` to its checksum, from
-   `curl -sL <url> | shasum -a 256`. Commit it as `kite 0.2.0`.
-4. `brew upgrade kite && brew services restart kite`.
+`daemon/package.json` holds the version for both the daemon and the app.
+
+1. Set the new version, which also updates the lockfile, and merge it to
+   `main`: `npm version 0.2.0 --no-git-tag-version` in `daemon/`.
+2. On a `main` that matches `origin/main`, with a clean tree, tag and push:
+   `git tag -a v0.2.0 -m "Kite 0.2.0" && git push origin v0.2.0`.
+3. The Release workflow checks that the tag matches the version, builds
+   `kite.apk` signed with the release key, publishes the GitHub release and
+   points `Formula/kite.rb` in `zhan9san/homebrew-tap` at the tag. To run it
+   again for an existing tag, start it from the Actions tab with that tag.
+4. On the Mac, `brew update && brew upgrade kite && brew services restart
+   kite`. On the phone, install the new kite.apk.
+
+The release key is `~/.android/kite-release.p12`, alias `kite`, with its
+password in the login Keychain as "Kite release keystore". The workflow gets
+them from the secrets `KITE_KEYSTORE_BASE64` and `KITE_KEYSTORE_PASSWORD`, and
+refuses to publish an APK signed with any other certificate. `TAP_DEPLOY_KEY`
+is a deploy key that can write only to `zhan9san/homebrew-tap`. Keep a copy of
+the keystore and its password off this Mac: Android installs an update only
+when it is signed with the same key, so a new key means every phone
+uninstalls Kite and pairs again.
 
 The formula also pins the Node.js 24 release it bundles, in its `node`
 resource. Move it to a newer 24.x with the checksums from
@@ -163,8 +177,16 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 ./gradlew :app:testDebugUnitTest :app:installDebug
 ```
 
-The first build downloads Gradle 9.8.1 and the libraries. The app is signed
-with the debug key in `~/.android`, which stays on this Mac.
+The first build downloads Gradle 9.8.1 and the libraries. Debug builds are a
+separate app, `io.github.zhan9san.kite.debug`, named "Kite debug" and signed
+with the debug key in `~/.android`, so they install next to a release. A
+release build is signed only when given the release key:
+
+```sh
+KITE_KEYSTORE=~/.android/kite-release.p12 \
+KITE_KEYSTORE_PASSWORD="$(security find-generic-password -a kite \
+  -s "Kite release keystore" -w)" ./gradlew :app:assembleRelease
+```
 
 To pair, run `kite pair` on the Mac and tap **Scan QR code** in the app. The
 scanner is Google Play services' own, so the app needs no camera permission.

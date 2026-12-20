@@ -6,6 +6,11 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// One version for the whole repository: the daemon's package.json, which a release tag must match.
+val kiteVersion: String = providers.fileContents(rootProject.layout.projectDirectory.file("../daemon/package.json")).asText
+    .map { Regex("\"version\"\\s*:\\s*\"(\\d+\\.\\d+\\.\\d+)\"").find(it)?.groupValues?.get(1) ?: error("no version in daemon/package.json") }
+    .get()
+
 android {
     namespace = "io.github.zhan9san.kite"
     compileSdk = 37
@@ -14,15 +19,35 @@ android {
         applicationId = "io.github.zhan9san.kite"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        val (major, minor, patch) = kiteVersion.split(".").map(String::toInt)
+        versionCode = major * 1_000_000 + minor * 1_000 + patch
+        versionName = kiteVersion
+    }
+
+    // Kite's release key. On the Mac it is ~/.android/kite-release.p12, with its password in the
+    // login Keychain; the Release workflow gets both from repository secrets.
+    val releaseKeystore = providers.environmentVariable("KITE_KEYSTORE").orNull
+    signingConfigs {
+        create("release") {
+            if (releaseKeystore != null) {
+                storeFile = file(releaseKeystore)
+                storePassword = providers.environmentVariable("KITE_KEYSTORE_PASSWORD").get()
+                keyAlias = "kite"
+                keyPassword = storePassword
+                storeType = "pkcs12"
+            }
+        }
     }
 
     buildTypes {
-        // Sideloaded builds are signed with the debug key in ~/.android, which never leaves the Mac.
+        debug {
+            // A separate app, so a debug build signed with the debug key installs next to a release.
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            // Without KITE_KEYSTORE the release APK comes out unsigned.
+            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
         }
     }
 
