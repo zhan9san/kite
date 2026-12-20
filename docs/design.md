@@ -35,11 +35,10 @@ Checked on 2026-12-20 against Claude Code 2.1.353,
 - **Claude Code Remote Control:** needs a claude.ai sign-in on the phone.
 - **Happy:** puts an agent platform between the phone and Claude Code. See
   [Kite versus Happy](kite-vs-happy.md).
-- **Claude Desktop** shows the approach works. Its Code tab (checked in
-  version 19.9903.1) runs Claude Code through the Agent SDK with
-  `settingSources: ["user","project","local"]`, the `claude_code` preset,
-  `canUseTool`, `onUserDialog` and `onElicitation`, and draws every prompt
-  natively. Kite does the same for a phone.
+- **Claude Desktop** shows the approach works. Its Code tab runs Claude Code
+  through the Agent SDK with your user, project and local settings, the
+  `claude_code` preset, and the SDK's callbacks for approvals, dialogs and MCP
+  questions, and draws every prompt natively. Kite does the same for a phone.
 
 ## Architecture
 
@@ -92,6 +91,8 @@ as long as the session does. Its options:
 | `enableFileCheckpointing` | On | Restore files on a fork |
 | `promptSuggestions` | On | Suggested next prompts |
 | `perTaskStopAffordance` | On | Stop tasks one at a time |
+| `permissionMode` | `auto` | Few prompts, each tool still checked |
+| `askWhenAutoModeCannotCheck` | On | Unchecked calls ask the phone |
 | `canUseTool` | Ask the phone | Approval and question cards |
 | `onElicitation` | Ask the phone | MCP questions |
 | `onUserDialog` | Ask the phone | Claude Code's own dialogs |
@@ -100,10 +101,9 @@ as long as the session does. Its options:
 
 - `env` also sets `CLAUDE_AGENT_SDK_CLIENT_APP` to `kite/<version>`, the SDK's
   way for an app to identify itself.
-- `permissionMode` is left out, so Claude Code picks the starting mode the way
-  `claude -p` does, from your `permissions.defaultMode`.
-- `allowDangerouslySkipPermissions` stays off unless you turn it on in the
-  daemon's config on the Mac. The phone cannot turn it on.
+- New sessions start in auto mode. The phone switches a session between
+  auto, default, accept-edits and plan with `setPermissionMode()`. It never
+  offers bypass, and `allowDangerouslySkipPermissions` stays off.
 - A dialog kind not in `supportedDialogKinds` is never sent; Claude Code falls
   back to its no-dialog behavior. Add kinds only when the app renders them.
 
@@ -137,23 +137,32 @@ config option switches to the binary the SDK bundles.
 Claude Code already stores sessions in `~/.claude/projects`. Kite reads them
 through the SDK and keeps no copy:
 
-- **List:** `listSessions()`, grouped by working folder.
+- **List:** `listSessions()` for folders under the root, grouped by folder,
+  each with its status: running, waiting for you, or done.
 - **History:** `getSessionMessages()` when a session is opened on the phone.
 - **Open:** `query({ resume })`. A session is closed with `close()` after a
   period of no activity and reopened on demand.
 - **Rename and archive:** `renameSession()` and `archiveSession()`.
-- **New session:** in a folder under roots set in the daemon's config, such as
-  `~/src`. The phone cannot browse outside them.
+- **New session:** the phone picks a folder under the root, `~/src/github`,
+  with recent folders first. The root is set in the daemon's config, and the
+  phone cannot go above it.
 
-A session should not be open in the terminal and in Kite at the same time.
-Hand over by closing it on one side and resuming it on the other.
+Claude Code does not lock a session, so the terminal and Kite could both write
+to one. When Kite does not have a session open but its transcript changed in
+the last 10 minutes, the phone warns that it may be open in the terminal and
+asks before opening it.
+
+### Mac sleep
+
+While a turn runs, the daemon holds an idle-sleep assertion, as
+`caffeinate -i` does, and releases it when the turn ends, so the Mac otherwise
+sleeps as usual. Closing a MacBook's lid still puts it to sleep.
 
 ### Forking from any message
 
-Every message in a chat has "Fork from here", the same way Claude Desktop's
-Code tab does it. Desktop (checked in 19.9903.1) restarts the conversation
-with the usual options plus three more, and logs
-`[Rewind] resumeSessionAt=… + forkSession=true`:
+Every message in a chat has "Fork from here". Claude Desktop's Code tab
+takes the same approach: it restarts the conversation with the usual options
+plus three more:
 
 - `resume`: the original session's ID.
 - `resumeSessionAt`: the UUID of the last entry of the turn to keep.
@@ -172,8 +181,8 @@ Details:
 - Message UUIDs come from `getSessionMessages()` and from streamed events.
 - Fork at the last entry of the turn being kept. Claude Code refuses a cut
   that would drop part of that turn, such as a tool result it completed
-  before an Esc. Desktop also passes `resumeDropsTurn`, the prompt UUID of the
-  turn being dropped, so Claude Code checks that nothing else is lost. A
+  before an Esc. Passing `resumeDropsTurn`, the prompt UUID of the turn being
+  dropped, makes Claude Code check that nothing else is lost. A
   refusal starts with `Resume rejected by --resume-drops-turn:`; resume the
   whole session instead of retrying, since the same request always fails.
 - Forking branches only the conversation. "Fork and restore files" first calls
@@ -184,9 +193,9 @@ Details:
   chat to the new session and keeping the original in the session list.
 
 The SDK's `forkSession(sessionId, { upToMessageId, title })` is the other way:
-it copies the transcript into a new session without starting Claude Code,
-which Desktop's `[Branch]` path appears to use. The copy has no file
-snapshots, so `rewindFiles()` cannot go back past the fork.
+it copies the transcript into a new session without starting Claude Code.
+The copy has no file snapshots, so `rewindFiles()` cannot go back past the
+fork.
 
 ### Reconnecting
 
@@ -350,6 +359,12 @@ Kotlin with Jetpack Compose.
 - **Tailcat:** tailcat-kotlin, which needs Android 7.0 (API 24) or later and
   has no published artifact yet. Build it from a pinned commit into a local
   Maven repository, as Happy's Android app does.
+- **Install:** sideloaded on your own phone, package `io.github.zhan9san.kite`,
+  signed with a key kept on the Mac and never committed.
+- **Language:** English, with every string in resource files so other
+  languages can be added.
+- **Approvals:** milestone 1 relies on the phone's lock screen. Fingerprint or
+  face unlock for approvals comes in a later milestone.
 
 ## Daemon
 
@@ -377,8 +392,6 @@ restarts it. It needs the `tailcat` command on the Mac.
 
 - How far can the SDK and the installed Claude Code drift apart before the
   protocol breaks? Test across releases before relying on the warning.
-- Can the daemon tell that the terminal has a session open, to warn before
-  opening it on the phone?
 - Which dialog kinds does Claude Code send? `refusal_fallback_prompt` is the
   one the SDK documents.
 - Are Tailcat's free relays fast enough for streamed replies when a direct
