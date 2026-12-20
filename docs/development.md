@@ -148,6 +148,11 @@ npm test
    `curl -sL <url> | shasum -a 256`. Commit it as `kite 0.2.0`.
 4. `brew upgrade kite && brew services restart kite`.
 
+The formula also pins the Node.js 24 release it bundles, in its `node`
+resource. Move it to a newer 24.x with the checksums from
+`https://nodejs.org/dist/<version>/SHASUMS256.txt`. Homebrew installs npm
+packages only once they are a day old, so a new SDK release can wait a day.
+
 ## App
 
 Build it, run its tests and install it on the phone connected by USB:

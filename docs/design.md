@@ -404,11 +404,12 @@ types from files under `node_modules`. It is a `kite` command with `daemon`,
 `version` and the internal `pipe`.
 
 It is installed from Homebrew, from the formula `kite` in `zhan9san/tap`,
-which brings Node and Tailcat with it. `brew services start kite` adds the
-LaunchAgent that starts it at login and restarts it. `kite install` does the
-same for a copy installed from source. Paths stored for later, in the
-LaunchAgent and in Tailcat's command, go through Homebrew's `opt` links, so
-they survive upgrades of Node and Kite.
+which depends on Tailcat and bundles the official Node.js 24 binary: Homebrew
+builds no `node` bottles for Intel Macs, and building it takes hours.
+`brew services start kite` adds the LaunchAgent that starts it at login and
+restarts it. `kite install` does the same for a copy installed from source.
+Paths stored for later, in the LaunchAgent and in Tailcat's command, go
+through Homebrew's `opt` links, so they survive upgrades.
 
 - **Settings:** `~/Library/Application Support/Kite/config.json`, with `root`
   (default `~/src/github`), `idleMinutes` (default 15) and an optional
