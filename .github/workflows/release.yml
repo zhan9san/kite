@@ -1,0 +1,122 @@
+name: Release
+
+# Pushing a version tag, such as v0.2.0, builds kite.apk, publishes the GitHub
+# release and points the Homebrew formula at the tag. To run it again for an
+# existing tag, start it from the Actions tab with that tag.
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to release, such as v0.1.1
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  # The release key's certificate. An APK signed with anything else is not published.
+  CERT_SHA256: 9fb416601d52117c954ec9a9100bbc3c9ee00913a584e224d2a897d0091d7df5
+
+jobs:
+  app:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Check the tag
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$TAG is not a version tag"; exit 1; }
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - name: Check the version
+        id: version
+        run: |
+          version=$(jq -r .version daemon/package.json)
+          [ "v$version" = "$TAG" ] || { echo "::error::$TAG does not match version $version in daemon/package.json"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Install Android 37.0
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" > /dev/null
+      - name: Build kite.apk
+        working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KITE_KEYSTORE_BASE64 }}
+          KITE_KEYSTORE_PASSWORD: ${{ secrets.KITE_KEYSTORE_PASSWORD }}
+        run: |
+          export KITE_KEYSTORE="$RUNNER_TEMP/kite-release.p12"
+          trap 'rm -f "$KITE_KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KITE_KEYSTORE"
+          ./gradlew --no-configuration-cache :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/kite.apk"
+      - name: Check the signature
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          "$apksigner" verify --print-certs "$RUNNER_TEMP/kite.apk" | tee "$RUNNER_TEMP/certs.txt"
+          grep -q "certificate SHA-256 digest: $CERT_SHA256" "$RUNNER_TEMP/certs.txt" \
+            || { echo "::error::kite.apk is not signed with the release key"; exit 1; }
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          apk_sha=$(sha256sum "$RUNNER_TEMP/kite.apk" | cut -d' ' -f1)
+          notes=$(cat <<EOF
+          **Mac:** \`brew install zhan9san/tap/kite\`, or \`brew upgrade kite && brew services restart kite\`.
+
+          **Phone:** download \`kite.apk\` below and install it.
+
+          kite.apk SHA-256: \`$apk_sha\`
+          Signing certificate SHA-256: \`$CERT_SHA256\`
+          EOF
+          )
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$RUNNER_TEMP/kite.apk" --clobber
+          else
+            gh release create "$TAG" "$RUNNER_TEMP/kite.apk" --verify-tag --title "Kite $VERSION" \
+              --notes "$notes" --generate-notes
+          fi
+
+  homebrew:
+    name: Update the Homebrew formula
+    needs: app
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.app.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: zhan9san/homebrew-tap
+          ssh-key: ${{ secrets.TAP_DEPLOY_KEY }}
+          path: tap
+      - name: Point Formula/kite.rb at the tag
+        working-directory: tap
+        run: |
+          url="https://github.com/zhan9san/kite/archive/refs/tags/$TAG.tar.gz"
+          sha=$(curl -fsSL --retry 3 "$url" | sha256sum | cut -d' ' -f1)
+          # The formula's own url and sha256 are the only ones indented by two spaces.
+          sed -i -E "s|^  url \"[^\"]+\"$|  url \"$url\"|; s|^  sha256 \"[0-9a-f]{64}\"$|  sha256 \"$sha\"|" Formula/kite.rb
+          grep -q "^  url \"$url\"$" Formula/kite.rb && grep -q "^  sha256 \"$sha\"$" Formula/kite.rb \
+            || { echo "::error::could not update Formula/kite.rb"; exit 1; }
+          if git diff --quiet; then
+            echo "Formula/kite.rb already points at $TAG"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "kite $VERSION"
+          git push
