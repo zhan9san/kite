@@ -39,6 +39,8 @@
     <string name="unpair_title">Unpair this Mac?</string>
     <string name="unpair_text">The phone forgets the Mac. To remove the phone on the Mac too, run kite devices revoke there.</string>
     <string name="unpair">Unpair</string>
+    <string name="key_lost">This phone\'s key could no longer be decrypted, so it has a new one. Pair again, and on your Mac remove the old entry with kite devices revoke.</string>
+    <string name="key_unavailable">Could not read this phone\'s key: %1$s</string>
 
     <!-- New session -->
     <string name="back">Back</string>
