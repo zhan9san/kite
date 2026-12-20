@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -40,4 +41,22 @@ export function tilde(path: string): string {
 
 export function untilde(path: string): string {
   return path === "~" || path.startsWith("~/") ? homedir() + path.slice(1) : path;
+}
+
+/**
+ * Homebrew keeps each version in its own folder, such as
+ * /usr/local/Cellar/node/26.12.0, and deletes it after an upgrade. The opt
+ * link, /usr/local/opt/node, always points at the current version, so paths
+ * stored for later use go through it.
+ */
+export function stablePath(path: string, exists: (path: string) => boolean = existsSync): string {
+  const match = /^(.*)\/Cellar\/([^/]+)\/[^/]+\/(.+)$/.exec(path);
+  if (!match) return path;
+  const opt = `${match[1]}/opt/${match[2]}/${match[3]}`;
+  return exists(opt) ? opt : path;
+}
+
+/** True when this copy of Kite was installed by Homebrew. */
+export function fromHomebrew(path: string): boolean {
+  return /\/Cellar\/kite\/|\/opt\/kite\//.test(path);
 }
