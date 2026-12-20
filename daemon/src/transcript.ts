@@ -22,6 +22,11 @@ function firstLine(text: string, max = 120): string {
 
 /** A one-line title for a tool call, such as "Bash: npm test". */
 export function toolTitle(name: string, input: Json): string {
+  if (name === "AskUserQuestion" && Array.isArray(input.questions)) {
+    const first = (input.questions as Json[])[0];
+    const question = first ? str(first.question) : undefined;
+    if (question) return `Question: ${firstLine(question)}`;
+  }
   const pick =
     str(input.command) ??
     str(input.file_path) ??

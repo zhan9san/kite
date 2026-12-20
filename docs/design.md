@@ -379,8 +379,15 @@ Kotlin with Jetpack Compose.
   list, suggested next prompts, and a key row for `/` and `@`.
 - **Input:** text, voice dictation, and photos sent as image blocks.
 - **Tailcat:** tailcat-kotlin, which needs Android 7.0 (API 24) or later and
-  has no published artifact yet. Build it from a pinned commit into a local
-  Maven repository, as Happy's Android app does.
+  has no published artifact yet. Its JVM jar, built from a pinned commit with
+  a fix for direct paths, is committed under `android/vendor/maven`, as
+  Happy's Android app does.
+- **Connection:** one Tailcat stream to the Mac while the app is on screen,
+  kept for 30 seconds after it leaves. The app pings every 20 seconds and
+  reconnects with backoff; the daemon drops a phone it has not heard from in
+  70 seconds, since a phone that loses its network sends no goodbye.
+- **Pairing:** Google Play services' code scanner reads the QR code, so the
+  app needs no camera permission. The link can also be pasted or opened.
 - **Install:** sideloaded on your own phone, package `io.github.zhan9san.kite`,
   signed with a key kept on the Mac and never committed.
 - **Language:** English, with every string in resource files so other

@@ -1,0 +1,328 @@
+package io.github.zhan9san.kite.ui
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.zhan9san.kite.Ask
+import io.github.zhan9san.kite.ChatState
+import io.github.zhan9san.kite.Item
+import io.github.zhan9san.kite.KiteViewModel
+import io.github.zhan9san.kite.Link
+import io.github.zhan9san.kite.R
+import io.github.zhan9san.kite.questionAnswers
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChatScreen(model: KiteViewModel) {
+    val chat by model.chat.collectAsStateWithLifecycle()
+    val connection by model.connection.collectAsStateWithLifecycle()
+    val root by model.root.collectAsStateWithLifecycle()
+    val state = chat
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                navigationIcon = { TextButton(onClick = { model.back() }) { Text(stringResource(R.string.back)) } },
+                title = {
+                    Column {
+                        Text(state?.session?.title ?: stringResource(R.string.loading), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val folder = state?.session?.folder?.let { it.ifEmpty { root } }
+                        val offline = if (connection != Link.State.Connected) connectionLabel(connection) else null
+                        val line = listOfNotNull(folder, statusLabel(state?.status), offline)
+                        Text(line.joinToString(" · "), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                },
+                actions = {
+                    if (state?.running == true) TextButton(onClick = { model.stop() }) { Text(stringResource(R.string.stop), color = MaterialTheme.colorScheme.error) }
+                },
+            )
+        },
+        bottomBar = {
+            Column(Modifier.navigationBarsPadding().imePadding()) {
+                for (ask in state?.asks.orEmpty()) {
+                    key(ask.id) { AskCard(ask, model) }
+                }
+                InputBar(enabled = state != null && connection == Link.State.Connected) { model.send(it) }
+            }
+        },
+    ) { padding ->
+        if (state == null) {
+            Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        } else {
+            Messages(state, Modifier.padding(padding))
+        }
+    }
+}
+
+@Composable
+private fun statusLabel(status: String?): String? = when (status) {
+    "running" -> stringResource(R.string.status_running)
+    "waiting" -> stringResource(R.string.status_waiting)
+    else -> null
+}
+
+@Composable
+private fun Messages(state: ChatState, modifier: Modifier) {
+    val list = rememberLazyListState()
+    val count = state.items.size + (if (state.draft != null) 1 else 0)
+    val lastText = state.items.lastOrNull()
+    LaunchedEffect(count, state.draft?.length, lastText) {
+        val total = list.layoutInfo.totalItemsCount
+        val lastVisible = list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+        if (total > 0 && (lastVisible >= total - 3 || list.firstVisibleItemIndex == 0)) list.scrollToItem(total - 1)
+    }
+    LazyColumn(modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (state.truncated) {
+            item(key = "truncated") { Notice(stringResource(R.string.truncated), error = false) }
+        }
+        items(state.items, key = { it.id }) { item -> ItemView(item) }
+        if (state.draft != null) {
+            item(key = "draft") { Markdown(state.draft.ifEmpty { "…" }) }
+        } else if (state.status == "running") {
+            item(key = "working") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Text(stringResource(R.string.working), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ItemView(item: Item) {
+    when (item.kind) {
+        "user" -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(16.dp), modifier = Modifier.widthIn(max = 320.dp)) {
+                SelectionContainer {
+                    Text(item.text.orEmpty(), modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+        "text" -> Markdown(item.text.orEmpty())
+        "tool" -> ToolCard(item)
+        else -> Notice(item.text.orEmpty(), error = item.level == "error")
+    }
+}
+
+@Composable
+private fun Notice(text: String, error: Boolean) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun ToolCard(item: Item) {
+    var open by remember(item.id) { mutableStateOf(false) }
+    val mark = when (item.status) {
+        "done" -> "✓"
+        "error" -> "✗"
+        else -> null
+    }
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = Modifier.fillMaxWidth().animateContentSize().clickable { open = !open },
+    ) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (mark == null) {
+                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(mark, color = if (item.status == "error") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                }
+                Text(
+                    item.title ?: item.name.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = if (open) 4 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (open) {
+                item.detail?.takeIf { it.isNotBlank() }?.let { Code(it) }
+                item.output?.takeIf { it.isNotBlank() }?.let {
+                    Text(stringResource(R.string.output), style = MaterialTheme.typography.labelSmall)
+                    Code(it)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Code(text: String, maxHeight: Int = 320) {
+    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(6.dp), modifier = Modifier.fillMaxWidth()) {
+        SelectionContainer {
+            Text(
+                text,
+                fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodySmall,
+                softWrap = false,
+                modifier = Modifier
+                    .heightIn(max = maxHeight.dp)
+                    .verticalScroll(rememberScrollState())
+                    .horizontalScroll(rememberScrollState())
+                    .padding(8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AskCard(ask: Ask, model: KiteViewModel) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+    ) {
+        Column(Modifier.padding(12.dp).heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (ask.kind == "question" && ask.questions != null) {
+                QuestionForm(ask, model)
+            } else {
+                // "Bash: npm test" above a box showing "npm test" says it twice; "Allow Bash?" reads better.
+                val header = if (ask.detail.isNotBlank() && ask.title.startsWith(ask.tool + ":")) stringResource(R.string.ask_allow, ask.tool) else ask.title
+                Text(header, style = MaterialTheme.typography.titleSmall)
+                if (ask.detail.isNotBlank()) Code(ask.detail, maxHeight = 200)
+                ask.reason?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { model.answer(ask, "deny") }, colors = onCard(), modifier = Modifier.weight(1f)) { Text(stringResource(R.string.deny)) }
+                    Button(onClick = { model.answer(ask, "allow") }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.allow)) }
+                }
+                ask.always?.let { label ->
+                    TextButton(onClick = { model.answer(ask, "always") }, modifier = Modifier.fillMaxWidth()) {
+                        Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Outlined buttons that stay readable on the ask card's color. */
+@Composable
+private fun onCard() = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onTertiaryContainer)
+
+@Composable
+private fun QuestionForm(ask: Ask, model: KiteViewModel) {
+    val questions = ask.questions.orEmpty()
+    val chosen = remember(ask.id) { mutableStateMapOf<String, Set<String>>() }
+    val typed = remember(ask.id) { mutableStateMapOf<String, String>() }
+    Text(ask.title, style = MaterialTheme.typography.titleSmall)
+    for (q in questions) {
+        if (q.header.isNotBlank()) Text(q.header.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        Text(q.question, style = MaterialTheme.typography.bodyMedium)
+        for (option in q.options) {
+            val selected = option.label in chosen[q.question].orEmpty()
+            val toggle = {
+                val current = chosen[q.question].orEmpty()
+                chosen[q.question] = when {
+                    q.multiSelect && selected -> current - option.label
+                    q.multiSelect -> current + option.label
+                    else -> setOf(option.label)
+                }
+                if (!q.multiSelect) typed.remove(q.question)
+            }
+            Row(Modifier.fillMaxWidth().clickable(onClick = toggle), verticalAlignment = Alignment.CenterVertically) {
+                if (q.multiSelect) Checkbox(checked = selected, onCheckedChange = { toggle() }) else RadioButton(selected = selected, onClick = toggle)
+                Column {
+                    Text(option.label, style = MaterialTheme.typography.bodyMedium)
+                    if (option.description.isNotBlank()) Text(option.description, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        OutlinedTextField(
+            value = typed[q.question].orEmpty(),
+            onValueChange = {
+                typed[q.question] = it
+                if (!q.multiSelect && it.isNotBlank()) chosen.remove(q.question)
+            },
+            placeholder = { Text(stringResource(R.string.other_answer)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    val answers = questionAnswers(questions, chosen, typed)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { model.answer(ask, "deny") }, colors = onCard(), modifier = Modifier.weight(1f)) { Text(stringResource(R.string.skip)) }
+        Button(onClick = { answers?.let { model.answer(ask, "allow", it) } }, enabled = answers != null, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.submit)) }
+    }
+}
+
+@Composable
+private fun InputBar(enabled: Boolean, onSend: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    Surface(tonalElevation = 3.dp) {
+        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                placeholder = { Text(stringResource(R.string.message_hint)) },
+                maxLines = 6,
+                modifier = Modifier.weight(1f),
+            )
+            Button(
+                onClick = {
+                    onSend(text.trim())
+                    text = ""
+                },
+                enabled = enabled && text.isNotBlank(),
+            ) { Text(stringResource(R.string.send)) }
+        }
+    }
+}

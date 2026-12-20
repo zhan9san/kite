@@ -1,0 +1,59 @@
+package io.github.zhan9san.kite
+
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ProtocolTest {
+    @Test
+    fun pairLinksParse() {
+        val link = PairLink.parse(" kite://pair?addr=tc1abc-def&code=k3y9&mac=Jack%27s+Mac ")
+        assertEquals(PairLink("tc1abc-def", "k3y9", "Jack's Mac"), link)
+        assertNull(PairLink.parse("https://example.com/?addr=tc1&code=x"))
+        assertNull(PairLink.parse("kite://pair?addr=nottc&code=x"))
+        assertNull(PairLink.parse("kite://pair?addr=tc1"))
+        assertEquals("Mac", PairLink.parse("kite://pair?addr=tc1&code=c")?.mac)
+    }
+
+    @Test
+    fun callFramesAndReplies() {
+        val line = callFrame("p1", "send", buildJsonObject {
+            put("session", "s")
+            put("text", "hi\nthere")
+        })
+        assertTrue(!line.contains('\n'))
+        val frame = KiteJson.decodeFromString(Frame.serializer(), line)
+        assertEquals("call", frame.type)
+        assertEquals("p1", frame.id)
+        val ok = KiteJson.decodeFromString(Frame.serializer(), """{"v":1,"type":"reply","id":"p1","body":{"ok":true,"result":{"session":"x"}}}""")
+        assertEquals("x", replyResult(ok).getOrThrow()!!.decode<NewResult>().session)
+        val bad = KiteJson.decodeFromString(Frame.serializer(), """{"v":1,"type":"reply","id":"p2","body":{"ok":false,"error":"nope"}}""")
+        assertEquals("nope", replyResult(bad).exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun stringTreatsJsonNullAsMissing() {
+        assertNull(eventBody("""{"text":null}""").string("text"))
+        assertEquals("a", eventBody("""{"text":"a"}""").string("text"))
+    }
+
+    @Test
+    fun markdownBlocks() {
+        val blocks = markdownBlocks("# Title\n\nSome **bold**\ntext.\n\n- one\n  - two\n1. first\n\n```kotlin\nval x = 1\n```\n> quoted")
+        assertEquals(
+            listOf(
+                Block.Heading(1, "Title"),
+                Block.Paragraph("Some **bold**\ntext."),
+                Block.Bullet("•", "one", 0),
+                Block.Bullet("•", "two", 1),
+                Block.Bullet("1.", "first", 0),
+                Block.Code("val x = 1", "kotlin"),
+                Block.Quote("quoted"),
+            ),
+            blocks,
+        )
+    }
+}
