@@ -1,0 +1,22 @@
+# Secrets: signing keys, Firebase and service-account files, local env.
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+google-services.json
+*service-account*.json
+*firebase-adminsdk*.json
+.env
+.env.*
+
+# Local machine settings and build output.
+local.properties
+.gradle/
+build/
+node_modules/
+dist/
+*.apk
+*.aab
+.idea/
+.DS_Store

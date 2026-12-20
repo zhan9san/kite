@@ -86,6 +86,15 @@ JAVA_HOME=$(/usr/libexec/java_home -v 21) ./gradlew \
   publishAndroidReleasePublicationToMavenLocal
 ```
 
+## Workflow
+
+- Each step of a milestone goes on its own branch with a pull request.
+- CI runs on pull requests only, on GitHub-hosted Ubuntu runners: the daemon's
+  type-check and tests, and the Android build and unit tests.
+- A pull request is merged when CI passes, then the next step starts.
+- Signing keys, Firebase files and `local.properties` are ignored by
+  `.gitignore` and must never be committed.
+
 ## Spikes
 
 Each spike tests one assumption of the design before milestone 1 relies on
