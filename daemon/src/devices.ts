@@ -1,0 +1,115 @@
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+
+export interface Device {
+  id: string;
+  name: string;
+  /** The phone's Tailcat client key, "nodekey:…". */
+  key: string;
+  added: string;
+  lastSeen?: string;
+}
+
+const KEY = /^nodekey:[0-9a-f]{64}$/;
+
+export function isNodeKey(value: unknown): value is string {
+  return typeof value === "string" && KEY.test(value);
+}
+
+/** Paired phones, kept in devices.json. */
+export class Devices {
+  private readonly file: string;
+  private list: Device[];
+
+  constructor(file: string) {
+    this.file = file;
+    try {
+      const data = JSON.parse(readFileSync(file, "utf8")) as { devices?: Device[] };
+      this.list = (data.devices ?? []).filter((d) => isNodeKey(d.key));
+    } catch {
+      this.list = [];
+    }
+  }
+
+  all(): Device[] {
+    return [...this.list];
+  }
+
+  keys(): string[] {
+    return this.list.map((d) => d.key);
+  }
+
+  find(key: string): Device | undefined {
+    return this.list.find((d) => d.key === key);
+  }
+
+  /** Adds a phone, or renames it if its key is already paired. */
+  add(name: string, key: string): Device {
+    if (!isNodeKey(key)) throw new Error("not a Tailcat node key");
+    const known = this.find(key);
+    if (known) {
+      known.name = name;
+      this.save();
+      return known;
+    }
+    const device: Device = { id: randomBytes(3).toString("hex"), name, key, added: new Date().toISOString() };
+    this.list.push(device);
+    this.save();
+    return device;
+  }
+
+  /** Removes the phone whose id or name matches. */
+  revoke(idOrName: string): Device | undefined {
+    const device = this.list.find((d) => d.id === idOrName) ?? this.list.find((d) => d.name === idOrName);
+    if (!device) return undefined;
+    this.list = this.list.filter((d) => d !== device);
+    this.save();
+    return device;
+  }
+
+  seen(key: string): void {
+    const device = this.find(key);
+    if (!device) return;
+    device.lastSeen = new Date().toISOString();
+    this.save();
+  }
+
+  private save(): void {
+    mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
+    const temp = `${this.file}.tmp`;
+    writeFileSync(temp, JSON.stringify({ devices: this.list }, null, 2) + "\n", { mode: 0o600 });
+    renameSync(temp, this.file);
+  }
+}
+
+const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
+
+/** A one-time pairing code, valid for a few minutes. */
+export class PairingCode {
+  readonly code: string;
+  readonly expires: number;
+  private used = false;
+
+  constructor(ttlMs = 5 * 60 * 1000, now = Date.now()) {
+    const bytes = randomBytes(10);
+    this.code = [...bytes].map((b) => ALPHABET[b % ALPHABET.length]).join("");
+    this.expires = now + ttlMs;
+  }
+
+  /** Checks a code once; a used or expired code never matches again. */
+  redeem(candidate: unknown, now = Date.now()): boolean {
+    if (this.used || now > this.expires || typeof candidate !== "string") return false;
+    const a = Buffer.from(candidate);
+    const b = Buffer.from(this.code);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
+    this.used = true;
+    return true;
+  }
+}
+
+/** The link in the pairing QR code. */
+export function pairingLink(address: string, code: string, mac: string): string {
+  const params = new URLSearchParams({ addr: address, code, mac });
+  return `kite://pair?${params.toString()}`;
+}
