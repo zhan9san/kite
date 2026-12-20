@@ -1,0 +1,388 @@
+# Kite design
+
+Kite lets you chat from an Android phone with the Claude Code that runs on
+your Mac, and get the same results as typing `claude` in a terminal there. The
+phone is a light client. All the work happens on the Mac, with your settings,
+plugins, `CLAUDE.md`, network, SSH and sign-in.
+
+Checked on 2026-12-20 against Claude Code 2.1.353,
+`@anthropic-ai/claude-agent-sdk` 0.3.353, Tailcat v0.8.0 and tailcat-kotlin
+0.1.0 at `705a868`.
+
+## Goals
+
+- Run the real Claude Code: the binary you use in the terminal, with every
+  setting source, the plain `claude_code` system prompt and nothing added.
+- A native phone interface: chat, approval cards, pickers and notifications,
+  not a terminal.
+- No Claude sign-in on the phone. Credentials never leave the Mac.
+- Work from anywhere, with no server, VPN or account of your own: Tailcat
+  connects the phone to the Mac directly.
+- Share sessions with the terminal, so `claude --resume` at the desk continues
+  a chat started on the phone, and the other way round.
+
+## Non-goals
+
+- A terminal emulator on the phone.
+- Any agent logic, prompt, sandbox or reviewer of Kite's own. Claude Code's
+  permission rules and modes decide what needs approval.
+- iOS, several users per Mac, or running Claude Code anywhere but your Mac.
+
+## Why not the existing options
+
+- **SSH and tmux:** full fidelity, but a terminal interface on a phone screen
+  is not usable.
+- **Claude Code Remote Control:** needs a claude.ai sign-in on the phone.
+- **Happy:** puts an agent platform between the phone and Claude Code. See
+  [Kite versus Happy](kite-vs-happy.md).
+- **Claude Desktop** shows the approach works. Its Code tab (checked in
+  version 19.9903.1) runs Claude Code through the Agent SDK with
+  `settingSources: ["user","project","local"]`, the `claude_code` preset,
+  `canUseTool`, `onUserDialog` and `onElicitation`, and draws every prompt
+  natively. Kite does the same for a phone.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Phone["Android phone"]
+    App["Kite app + tailcat-kotlin"]
+  end
+  subgraph Mac["Your Mac"]
+    Serve["tailcat serve"]
+    Pipe["kite pipe, one per connection"]
+    Daemon["Kite daemon"]
+    SDK["Agent SDK query()"]
+    CC["claude, your installed binary"]
+    Store["~/.claude/projects transcripts"]
+    Serve --> Pipe --> Daemon --> SDK --> CC --> Store
+  end
+  DERP["Tailcat DERP relays"]
+  App <-- "WireGuard, direct" --> Serve
+  App <-. "WireGuard, relayed if direct fails" .-> DERP
+  DERP <-.-> Serve
+```
+
+- **Kite daemon** (Mac): opens Claude Code sessions with the Agent SDK,
+  forwards their events to the phone and the phone's input back. It listens
+  only on a local socket and holds no state Claude Code does not already
+  keep, apart from paired devices.
+- **Tailcat** (Mac and phone): an account-free WireGuard tunnel from Tailscale
+  that crosses NAT on its own. The Mac runs the `tailcat` command; the app
+  embeds tailcat-kotlin, so the phone needs no VPN and no Tailscale app.
+  Happy's Android app uses the same pair for its direct connection.
+- **Kite app** (Android): renders events, sends messages, answers approvals
+  and dialogs, and calls session controls.
+
+## Mac daemon
+
+### Running Claude Code
+
+Each open session is one `query()` call, with an input stream that stays open
+as long as the session does. Its options:
+
+| Option | Value | Why |
+| --- | --- | --- |
+| `pathToClaudeCodeExecutable` | Your `claude` | Same version as the terminal |
+| `cwd` | The session's folder | Project settings and `CLAUDE.md` |
+| `resume` | Session ID | Reopen an existing session |
+| `settingSources` | user, project, local | All your settings and plugins |
+| `systemPrompt` | `claude_code` preset | The real prompt, nothing added |
+| `includePartialMessages` | On | Stream text as it arrives |
+| `enableFileCheckpointing` | On | Restore files on a fork |
+| `promptSuggestions` | On | Suggested next prompts |
+| `perTaskStopAffordance` | On | Stop tasks one at a time |
+| `canUseTool` | Ask the phone | Approval and question cards |
+| `onElicitation` | Ask the phone | MCP questions |
+| `onUserDialog` | Ask the phone | Claude Code's own dialogs |
+| `supportedDialogKinds` | Kinds the app draws | Claude Code sends only these |
+| `env` | Login shell environment | Token, `PATH`, SSH agent |
+
+- `env` also sets `CLAUDE_AGENT_SDK_CLIENT_APP` to `kite/<version>`, the SDK's
+  way for an app to identify itself.
+- `permissionMode` is left out, so Claude Code picks the starting mode the way
+  `claude -p` does, from your `permissions.defaultMode`.
+- `allowDangerouslySkipPermissions` stays off unless you turn it on in the
+  daemon's config on the Mac. The phone cannot turn it on.
+- A dialog kind not in `supportedDialogKinds` is never sent; Claude Code falls
+  back to its no-dialog behavior. Add kinds only when the app renders them.
+
+### Environment and sign-in
+
+The daemon runs as a LaunchAgent, which does not read `~/.zshrc`. Happy hit
+this: a GUI-started agent had no `CLAUDE_CODE_OAUTH_TOKEN` and reported
+"not signed in". At startup the daemon therefore captures your login shell's
+environment (`$SHELL -ilc` printing a marker and `env -0`) and passes it to
+every session. That brings in the token, `PATH`, proxies and `SSH_AUTH_SOCK`,
+so Claude Code behaves as it does in your terminal.
+
+- Variables that mark a nested Claude Code session (`CLAUDECODE`,
+  `CLAUDE_CODE_ENTRYPOINT` and similar) are removed.
+- The environment is held in memory only and never logged.
+- `kite reload-env` re-captures it after you change your shell profile.
+
+### Claude Code version
+
+`pathToClaudeCodeExecutable` points at the binary `claude` resolves to, so
+the phone gets the same version as the terminal. It is resolved again for each
+new session, so Claude Code's auto-updates apply.
+
+The SDK and Claude Code are released in step (SDK 0.3.N with Claude Code
+2.1.N). The daemon compares the two at startup and warns when they differ by
+more than a set number of releases. If a mismatch breaks the protocol, a
+config option switches to the binary the SDK bundles.
+
+### Sessions
+
+Claude Code already stores sessions in `~/.claude/projects`. Kite reads them
+through the SDK and keeps no copy:
+
+- **List:** `listSessions()`, grouped by working folder.
+- **History:** `getSessionMessages()` when a session is opened on the phone.
+- **Open:** `query({ resume })`. A session is closed with `close()` after a
+  period of no activity and reopened on demand.
+- **Rename and archive:** `renameSession()` and `archiveSession()`.
+- **New session:** in a folder under roots set in the daemon's config, such as
+  `~/src`. The phone cannot browse outside them.
+
+A session should not be open in the terminal and in Kite at the same time.
+Hand over by closing it on one side and resuming it on the other.
+
+### Forking from any message
+
+Every message in a chat has "Fork from here", the same way Claude Desktop's
+Code tab does it. Desktop (checked in 19.9903.1) restarts the conversation
+with the usual options plus three more, and logs
+`[Rewind] resumeSessionAt=… + forkSession=true`:
+
+- `resume`: the original session's ID.
+- `resumeSessionAt`: the UUID of the last entry of the turn to keep.
+- `forkSession: true`: continue under a new session ID and leave the original
+  as it was.
+
+Details:
+
+- The SDK turns these into
+  `claude -p --resume <id> --resume-session-at <uuid> --fork-session`.
+  `--resume-session-at` is not in `claude --help` and works only in headless
+  mode; an interactive `claude --resume` ignores it. Forking from any point is
+  something Kite can do and the terminal cannot.
+- The fork is a new session. The original is unchanged and still resumes from
+  the terminal or Kite.
+- Message UUIDs come from `getSessionMessages()` and from streamed events.
+- Fork at the last entry of the turn being kept. Claude Code refuses a cut
+  that would drop part of that turn, such as a tool result it completed
+  before an Esc. Desktop also passes `resumeDropsTurn`, the prompt UUID of the
+  turn being dropped, so Claude Code checks that nothing else is lost. A
+  refusal starts with `Resume rejected by --resume-drops-turn:`; resume the
+  whole session instead of retrying, since the same request always fails.
+- Forking branches only the conversation. "Fork and restore files" first calls
+  `rewindFiles(userMessageId)` on the original session, which needs
+  `enableFileCheckpointing`. Its `dryRun` option lists what would change, for
+  the phone to show before confirming.
+- Rewind in the terminal's sense is the same fork, with the phone switching the
+  chat to the new session and keeping the original in the session list.
+
+The SDK's `forkSession(sessionId, { upToMessageId, title })` is the other way:
+it copies the transcript into a new session without starting Claude Code,
+which Desktop's `[Branch]` path appears to use. The copy has no file
+snapshots, so `rewindFiles()` cannot go back past the fork.
+
+### Reconnecting
+
+The daemon numbers each session's events and keeps the recent ones in memory.
+A reconnecting phone sends the last number it saw and gets the rest. If they
+are gone, the phone reloads the history with `getSessionMessages()`.
+
+Questions waiting for the phone (approvals, dialogs, elicitations) stay open
+while the phone is away, until answered, the turn is stopped, or Claude Code's
+own deadline passes.
+
+## From the terminal to the phone
+
+| Terminal | SDK | Phone |
+| --- | --- | --- |
+| Type, paste images | input stream | Text box, voice, photos |
+| Streamed reply, tools | `includePartialMessages` | Chat, tool cards |
+| Esc | `interrupt()` | Stop button |
+| Stop one task | `stopTask()` | Task list |
+| Permission prompt | `canUseTool` | Approval card |
+| `AskUserQuestion`, plan | `canUseTool` | Question, plan card |
+| Shift+Tab | `setPermissionMode()` | Mode picker |
+| `/model` | `setModel()` | Model picker |
+| `/` commands, skills | `supportedCommands()` | Autocomplete |
+| `/resume` | `listSessions()` | Session list |
+| `/rewind`, Esc Esc | `resumeSessionAt` | Fork from a message |
+| `/context` | `getContextUsage()` | Context meter |
+| `/mcp` | `mcpServerStatus()` | MCP screen |
+| `/plugin` | `reloadPlugins()` | Plugins screen |
+| Claude Code's dialogs | `onUserDialog` | Native dialog |
+| MCP questions | `onElicitation` | Form |
+| Terminal bell | events | Push notification |
+
+Notes on the table:
+
+- Slash commands are sent as message text, as in `claude -p`. Headless Claude
+  Code 2.1.353 offered 55 on this Mac, including `/compact`, `/clear`,
+  `/review`, `/loop`, `/usage` and every installed skill.
+- Rewinding and forking: see [Forking from any message](#forking-from-any-message).
+- Plugins are installed by running `claude plugin …` on the Mac, then
+  `reloadPlugins()`.
+- Dropped, since they belong to a terminal: themes, vim mode, the status line,
+  keybindings, `/ide` and `/terminal-setup`.
+
+## Protocol
+
+Newline-delimited JSON frames over one Tailcat TCP stream per phone
+connection. `kite pipe` copies the stream to the daemon's local socket.
+
+```json
+{ "v": 1, "id": "f12", "type": "event", "session": "uuid", "seq": 418,
+  "body": {} }
+```
+
+- **Daemon to phone:**
+  - `event`: an SDK message passed through unchanged, with its `seq`.
+  - `ask`: a question from Claude Code (`permission`, `dialog` or
+    `elicitation`) with an `askId`.
+  - `session`: a session was opened, closed, renamed or changed mode.
+- **Phone to daemon:**
+  - `send`: a user message with text and images.
+  - `answer`: the reply to an `ask`.
+  - `call`: a session control (`interrupt`, `setPermissionMode`, `setModel`,
+    `rewindFiles`, `stopTask` and the rest), answered by a `reply` frame with
+    the same `id`.
+  - `sessions`, `history`, `open`, `close`: the session list and transcripts.
+
+SDK messages pass through unchanged, so a new Claude Code event needs only a
+renderer in the app. The app shows an unknown event as a plain card.
+
+## Connection and security
+
+Kite is remote access to your Mac: whoever holds a paired phone can run
+commands there. The design keeps that set of people to you.
+
+### Tailcat on the Mac
+
+The daemon runs `tailcat` (`brew install tailcat`) as a child process and
+restarts it if it exits:
+
+```sh
+tailcat serve --key=kite --allow=<paired phone keys> exec -- kite pipe
+```
+
+- `--key=kite` is a saved server key, so the address stays the same across
+  restarts and phones keep working.
+- `--allow` refuses every client key that is not a paired phone, at the
+  tunnel, before Kite sees a byte. A leaked address alone is not enough to
+  connect.
+- `exec` starts `kite pipe` for each connection with the phone's key in
+  `$TAILCAT_PEER_KEY`. The pipe passes that key to the daemon, which checks
+  it again and knows which device is talking.
+- Nothing listens on the network. The daemon's socket is local and owner-only.
+
+### Pairing
+
+1. `kite pair` starts a second, short-lived Tailcat server with a new key and
+   shows a QR code holding its address and a one-time code. Both expire after
+   five minutes.
+2. The app creates its own Tailcat client key, connects to that address and
+   sends the code.
+3. The daemon reads the phone's key from `$TAILCAT_PEER_KEY`, records the
+   device, and replies with the main server's address.
+4. The daemon restarts the main server with the new key in `--allow`. The
+   phone reconnects there from then on.
+
+The phone's private key is encrypted with a key held in the Android Keystore.
+
+`kite devices` lists phones. `kite devices revoke` removes one, for example a
+lost phone: the daemon drops its connections and restarts the main server
+without its key.
+
+### Encryption and relays
+
+Tailcat is WireGuard: the server key in the address proves the phone reached
+your Mac, the `--allow` list proves the Mac is talking to a paired phone, and
+the address's pre-shared key adds post-quantum protection. Kite adds no
+encryption layer of its own.
+
+Phone and Mac connect directly when they can. When they cannot, encrypted
+packets go through Tailcat's free, rate-limited DERP relays, which cannot read
+them. If the rate limit becomes a problem, run your own `derper` and point
+both sides at it.
+
+### Other rules
+
+- Claude credentials stay on the Mac. The phone never has a Claude sign-in.
+- Kite adds no reviewer and no sandbox, and never answers an ask on its own.
+- The daemon logs each approval with the device that gave it to
+  `~/Library/Logs/Kite`, without message content or environment values.
+- The app can require fingerprint or face unlock to open and to approve.
+
+## Notifications
+
+Until milestone 3 there is no push. You open Kite now and then to check:
+questions wait until you answer them, the app catches up on missed events when
+it reconnects, and each session in the list shows whether it is running,
+waiting for you, or done. A task that stops for an approval pauses until you
+next look, so long tasks are best started in a mode that asks less, such as
+accept-edits.
+
+From milestone 3:
+
+- **App open or turn running:** the app keeps its Tailcat connection in an
+  Android foreground service with an ongoing notification.
+- **App closed:** the daemon sends a Firebase Cloud Messaging message itself,
+  through the Firebase HTTP v1 API with your own Firebase project, when an ask
+  or a finished turn is waiting. The message has no content. The app wakes,
+  connects, and builds the notification text on the phone, so Google never
+  sees it. No Kite server is involved.
+
+## Android app
+
+Kotlin with Jetpack Compose.
+
+- **Screens:** paired Macs, folders and sessions, chat, approvals, session
+  settings (mode, model, effort), tasks, MCP servers and plugins.
+- **Chat:** Markdown, streamed text, collapsible tool cards, diffs, the todo
+  list, suggested next prompts, and a key row for `/` and `@`.
+- **Input:** text, voice dictation, and photos sent as image blocks.
+- **Tailcat:** tailcat-kotlin, which needs Android 7.0 (API 24) or later and
+  has no published artifact yet. Build it from a pinned commit into a local
+  Maven repository, as Happy's Android app does.
+
+## Daemon
+
+TypeScript on Node 18.14 or later, which the SDK requires. It is installed as
+a `kite` command with `daemon`, `pair`, `devices`, `status`, `logs`,
+`reload-env` and the internal `pipe`, and is run by a LaunchAgent that
+restarts it. It needs the `tailcat` command on the Mac.
+
+## Milestones
+
+1. **Talk:** the daemon behind Tailcat with pairing. The app lists sessions,
+   starts one in a folder, streams replies and tool cards, answers approvals,
+   and stops a turn. Each session in the list shows its status: running,
+   waiting for you, or done. Done when a Bash command approved on the phone
+   runs on the Mac and its output appears in the chat, with the phone on
+   mobile data.
+2. **Parity:** modes, models, slash command autocomplete, history on resume,
+   forking from any message, dialogs, elicitations, images, tasks and the
+   context meter.
+3. **Notifications:** Firebase push for asks and finished turns, after
+   Spike C.
+4. **Polish:** `@` file mentions, a richer diff view, several Macs.
+
+## Open questions
+
+- How far can the SDK and the installed Claude Code drift apart before the
+  protocol breaks? Test across releases before relying on the warning.
+- Can the daemon tell that the terminal has a session open, to warn before
+  opening it on the phone?
+- Which dialog kinds does Claude Code send? `refusal_fallback_prompt` is the
+  one the SDK documents.
+- Are Tailcat's free relays fast enough for streamed replies when a direct
+  path fails, or is a private `derper` needed?
+- tailcat-kotlin is at 0.1.0 with no release. Pin a commit and follow its
+  fixes, as Happy does.
+- How much battery does the foreground connection use?
