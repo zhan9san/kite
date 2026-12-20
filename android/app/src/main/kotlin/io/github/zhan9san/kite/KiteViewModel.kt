@@ -65,7 +65,19 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
         val paired = store.mac ?: return
         stopJob?.cancel()
         if (visible) {
-            link.start(paired.address, store.key)
+            val key = try {
+                store.key
+            } catch (error: Exception) {
+                message.value = getApplication<Application>().getString(R.string.key_unavailable, error.message)
+                return
+            }
+            if (store.mac == null) {
+                // The old key could not be decrypted, so the store made a new one and forgot the Mac.
+                unpair()
+                message.value = getApplication<Application>().getString(R.string.key_lost)
+                return
+            }
+            link.start(paired.address, key)
         } else {
             stopJob = viewModelScope.launch {
                 delay(30_000)
