@@ -376,14 +376,13 @@ restarts it. It needs the `tailcat` command on the Mac.
 ## Milestones
 
 1. **Talk:** the daemon behind Tailcat with pairing. The app lists sessions,
-   starts one in a folder, streams replies and tool cards, answers approvals,
-   and stops a turn. Each session in the list shows its status: running,
-   waiting for you, or done. Done when a Bash command approved on the phone
-   runs on the Mac and its output appears in the chat, with the phone on
-   mobile data.
-2. **Parity:** modes, models, slash command autocomplete, history on resume,
-   forking from any message, dialogs, elicitations, images, tasks and the
-   context meter.
+   starts one in a folder, shows a session's earlier history when it is
+   opened, streams replies and tool cards, answers approvals, and stops a
+   turn. Each session in the list shows its status: running, waiting for you,
+   or done. Done when a Bash command approved on the phone runs on the Mac and
+   its output appears in the chat, with the phone on mobile data.
+2. **Parity:** modes, models, slash command autocomplete, forking from any
+   message, dialogs, elicitations, images, tasks and the context meter.
 3. **Notifications:** Firebase push for asks and finished turns, after
    Spike C.
 4. **Polish:** `@` file mentions, a richer diff view, several Macs.
