@@ -24,9 +24,10 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: daemon/package-lock.json
-      - run: npm ci --omit=optional
+      - run: npm ci --omit=optional  # also builds dist through prepare
       - run: npm run check
       - run: npm test
+      - run: node dist/cli.js version
 
   android:
     name: Android

@@ -96,25 +96,38 @@ JAVA_HOME=$(/usr/libexec/java_home -v 21) ./gradlew \
 
 ## Daemon
 
-Install it and put `kite` on your `PATH`:
+For everyday use, install it with Homebrew and run it at login:
+
+```sh
+brew install zhan9san/tap/kite
+brew services start kite
+kite pair          # a QR code for the phone
+kite status
+```
+
+After `brew upgrade kite`, run `brew services restart kite`: Homebrew does
+not restart services itself.
+
+To work on it, install its packages, which also builds `dist/`:
 
 ```sh
 cd ~/src/github/kite/daemon
 npm install --omit=optional
-npm link
 ```
 
 `--omit=optional` skips the Claude Code binary bundled with the SDK, since
-Kite runs your own `claude`. Then:
+Kite runs your own `claude`. Run it from source with a test home, so it does
+not clash with the installed daemon:
 
 ```sh
-kite daemon        # run it in this terminal; Ctrl-C stops it
-kite pair          # in another terminal: a QR code for the phone
-kite status
-kite install       # later: run it at login instead
+export KITE_HOME=~/src/github/kite/.context/kite-home
+node src/cli.ts daemon        # Ctrl-C stops it
+node src/cli.ts pair          # in another terminal, with the same KITE_HOME
 ```
 
-The first `kite daemon` creates Tailcat's saved key `kite`. Settings are in
+`KITE_HOME` holds the test daemon's settings, socket and logs. `KITE_MODEL`
+sets the model for new turns. The first daemon creates Tailcat's saved key
+`kite`. The installed daemon's settings are in
 `~/Library/Application Support/Kite/config.json`, for example
 `{ "root": "~/src/github" }`.
 
@@ -125,9 +138,20 @@ npm run check
 npm test
 ```
 
-For a test daemon next to the real one, set `KITE_HOME` to a folder under
-`.context/`: its settings, socket and logs then live there. `KITE_MODEL` sets
-the model for new turns.
+### Releasing the daemon
+
+1. Set the new version in `daemon/package.json` and merge it to `main`.
+2. On a `main` that matches `origin/main`, tag it and push the tag:
+   `git tag v0.2.0 && git push origin v0.2.0`.
+3. In `zhan9san/homebrew-tap`, set `url` in `Formula/kite.rb` to the new tag's
+   tarball and `sha256` to its checksum, from
+   `curl -sL <url> | shasum -a 256`. Commit it as `kite 0.2.0`.
+4. `brew upgrade kite && brew services restart kite`.
+
+The formula also pins the Node.js 24 release it bundles, in its `node`
+resource. Move it to a newer 24.x with the checksums from
+`https://nodejs.org/dist/<version>/SHASUMS256.txt`. Homebrew installs npm
+packages only once they are a day old, so a new SDK release can wait a day.
 
 ## App
 

@@ -5,7 +5,8 @@ import { connect } from "node:net";
 import { dirname } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { kitePaths, LAUNCH_AGENT_LABEL, tilde } from "./paths.ts";
+import { fromHomebrew, kitePaths, LAUNCH_AGENT_LABEL, stablePath, tilde } from "./paths.ts";
+import { VERSION } from "./version.ts";
 
 const USAGE = `kite: use Claude Code on this Mac from the Kite phone app
 
@@ -18,6 +19,7 @@ const USAGE = `kite: use Claude Code on this Mac from the Kite phone app
   kite status               show what the daemon is doing
   kite logs                 follow the daemon's log
   kite reload-env           reload your login shell's environment
+  kite version              print Kite's version
 `;
 
 const paths = kitePaths();
@@ -105,7 +107,13 @@ function xml(text: string): string {
 }
 
 function install(): void {
-  const cli = fileURLToPath(import.meta.url);
+  const cli = stablePath(fileURLToPath(import.meta.url));
+  if (fromHomebrew(cli)) {
+    console.error("Kite came from Homebrew, which runs it at login itself: brew services start kite");
+    process.exitCode = 1;
+    return;
+  }
+  const node = stablePath(process.execPath);
   mkdirSync(paths.logs, { recursive: true, mode: 0o700 });
   const env = process.env.KITE_HOME
     ? `  <key>EnvironmentVariables</key>\n  <dict><key>KITE_HOME</key><string>${xml(process.env.KITE_HOME)}</string></dict>\n`
@@ -116,7 +124,7 @@ function install(): void {
 <dict>
   <key>Label</key><string>${LAUNCH_AGENT_LABEL}</string>
   <key>ProgramArguments</key>
-  <array><string>${xml(process.execPath)}</string><string>${xml(cli)}</string><string>daemon</string></array>
+  <array><string>${xml(node)}</string><string>${xml(cli)}</string><string>daemon</string></array>
 ${env}  <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ProcessType</key><string>Interactive</string>
@@ -136,7 +144,7 @@ ${env}  <key>RunAtLoad</key><true/>
     return;
   }
   console.log(`Installed ${tilde(paths.launchAgent)}. The daemon runs now and at every login.`);
-  console.log(`It uses ${process.execPath}; run kite install again after changing Node versions.`);
+  if (node === process.execPath) console.log(`It uses ${tilde(node)}; run kite install again after changing Node versions.`);
 }
 
 function uninstall(): void {
@@ -197,6 +205,10 @@ async function main(): Promise<void> {
       return install();
     case "uninstall":
       return uninstall();
+    case "version":
+    case "--version":
+      console.log(VERSION);
+      return;
     default:
       process.stdout.write(USAGE);
       if (command && command !== "help" && command !== "--help") process.exitCode = 1;

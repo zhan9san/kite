@@ -397,11 +397,19 @@ Kotlin with Jetpack Compose.
 
 ## Daemon
 
-TypeScript, run directly by Node 24 or later, which strips the types. It is
-installed as a `kite` command with `daemon`, `install`, `uninstall`, `pair`,
-`devices`, `status`, `logs`, `reload-env` and the internal `pipe`.
-`kite install` adds a LaunchAgent that starts it at login and restarts it. It
-needs the `tailcat` command on the Mac.
+TypeScript for Node 24 or later. Node runs the source directly during
+development; releases are compiled to JavaScript, since Node will not strip
+types from files under `node_modules`. It is a `kite` command with `daemon`,
+`install`, `uninstall`, `pair`, `devices`, `status`, `logs`, `reload-env`,
+`version` and the internal `pipe`.
+
+It is installed from Homebrew, from the formula `kite` in `zhan9san/tap`,
+which depends on Tailcat and bundles the official Node.js 24 binary: Homebrew
+builds no `node` bottles for Intel Macs, and building it takes hours.
+`brew services start kite` adds the LaunchAgent that starts it at login and
+restarts it. `kite install` does the same for a copy installed from source.
+Paths stored for later, in the LaunchAgent and in Tailcat's command, go
+through Homebrew's `opt` links, so they survive upgrades.
 
 - **Settings:** `~/Library/Application Support/Kite/config.json`, with `root`
   (default `~/src/github`), `idleMinutes` (default 15) and an optional

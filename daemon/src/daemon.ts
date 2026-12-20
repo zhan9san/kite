@@ -2,6 +2,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync } from "node
 import { connect, createServer, type Server, type Socket } from "node:net";
 import { hostname } from "node:os";
 import { createInterface } from "node:readline";
+import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getSessionMessages, listSessions, type Options, query } from "@anthropic-ai/claude-agent-sdk";
 import { type ClaudeInfo, findClaude } from "./claude.ts";
@@ -9,14 +10,15 @@ import { type Device, Devices, isNodeKey, PairingCode, pairingLink } from "./dev
 import { loginShellEnv, which } from "./env.ts";
 import { Log } from "./log.ts";
 import { Manager } from "./manager.ts";
-import { kitePaths, type Paths, tilde, untilde } from "./paths.ts";
+import { kitePaths, type Paths, stablePath, tilde, untilde } from "./paths.ts";
 import { type AskAnswer, encodeFrame, type Frame, parseFrame, PROTOCOL_VERSION, type SessionSummary } from "./protocol.ts";
 import type { Subscriber } from "./session.ts";
 import { Awake } from "./sleep.ts";
 import { ensureKey, KEY_NAME, TailcatServer } from "./tailcat.ts";
+import { VERSION } from "./version.ts";
 
-export const VERSION = "0.1.0";
-const CLI = fileURLToPath(new URL("./cli.ts", import.meta.url));
+/** The CLI next to this file: cli.ts when run from source, cli.js once built. */
+const CLI = stablePath(fileURLToPath(new URL(`./cli${extname(import.meta.filename)}`, import.meta.url)));
 
 export interface Config {
   /** The folder the phone can start sessions under. */
@@ -171,7 +173,7 @@ export class Daemon {
       env: this.env,
       key,
       allow,
-      command: [process.execPath, CLI, ...command],
+      command: [stablePath(process.execPath), CLI, ...command],
       log: this.log,
       name,
       restart,
