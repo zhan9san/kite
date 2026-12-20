@@ -86,6 +86,41 @@ JAVA_HOME=$(/usr/libexec/java_home -v 21) ./gradlew \
   publishAndroidReleasePublicationToMavenLocal
 ```
 
+## Daemon
+
+Install it and put `kite` on your `PATH`:
+
+```sh
+cd ~/src/github/kite/daemon
+npm install --omit=optional
+npm link
+```
+
+`--omit=optional` skips the Claude Code binary bundled with the SDK, since
+Kite runs your own `claude`. Then:
+
+```sh
+kite daemon        # run it in this terminal; Ctrl-C stops it
+kite pair          # in another terminal: a QR code for the phone
+kite status
+kite install       # later: run it at login instead
+```
+
+The first `kite daemon` creates Tailcat's saved key `kite`. Settings are in
+`~/Library/Application Support/Kite/config.json`, for example
+`{ "root": "~/src/github" }`.
+
+Checks, which CI also runs:
+
+```sh
+npm run check
+npm test
+```
+
+For a test daemon next to the real one, set `KITE_HOME` to a folder under
+`.context/`: its settings, socket and logs then live there. `KITE_MODEL` sets
+the model for new turns.
+
 ## Workflow
 
 - Each step of a milestone goes on its own branch with a pull request.

@@ -106,6 +106,9 @@ as long as the session does. Its options:
   offers bypass, and `allowDangerouslySkipPermissions` stays off.
 - A dialog kind not in `supportedDialogKinds` is never sent; Claude Code falls
   back to its no-dialog behavior. Add kinds only when the app renders them.
+- Milestone 1 leaves out `promptSuggestions`, `perTaskStopAffordance`,
+  `onElicitation`, `onUserDialog` and `supportedDialogKinds`. Each comes with
+  the feature that uses it in milestone 2.
 
 ### Environment and sign-in
 
@@ -243,28 +246,47 @@ Notes on the table:
 ## Protocol
 
 Newline-delimited JSON frames over one Tailcat TCP stream per phone
-connection. `kite pipe` copies the stream to the daemon's local socket.
+connection. `kite pipe` copies the stream to the daemon's local socket,
+`kite.sock`, which only your user can open.
 
 ```json
 { "v": 1, "id": "f12", "type": "event", "session": "uuid", "seq": 418,
   "body": {} }
 ```
 
-- **Daemon to phone:**
-  - `event`: an SDK message passed through unchanged, with its `seq`.
-  - `ask`: a question from Claude Code (`permission`, `dialog` or
-    `elicitation`) with an `askId`.
-  - `session`: a session was opened, closed, renamed or changed mode.
-- **Phone to daemon:**
-  - `send`: a user message with text and images.
-  - `answer`: the reply to an `ask`.
-  - `call`: a session control (`interrupt`, `setPermissionMode`, `setModel`,
-    `rewindFiles`, `stopTask` and the rest), answered by a `reply` frame with
-    the same `id`.
-  - `sessions`, `history`, `open`, `close`: the session list and transcripts.
+- **Phone to daemon:** `call` frames, with `body` holding `method` and
+  `params`. Each is answered by a `reply` frame with the same `id`, holding
+  `ok` and `result`, or `error`.
+- **Daemon to phone:** `reply` frames; `event` frames for each open session,
+  numbered by `seq`; and `session` frames when a session's status changes.
 
-SDK messages pass through unchanged, so a new Claude Code event needs only a
-renderer in the app. The app shows an unknown event as a plain card.
+| Method | What it does |
+| --- | --- |
+| `hello` | The Mac's name, versions and root folder |
+| `ping` | Checks that the connection is alive |
+| `sessions` | Sessions under the root, newest first, with their status |
+| `folders` | Subfolders of a folder under the root, and recent folders |
+| `new` | Starts a session in a folder with its first message |
+| `open` | A snapshot of a session, or the events missed since `after` |
+| `close` | Stops sending a session's events |
+| `send` | Sends a message; slash commands are sent as text |
+| `stop` | Interrupts the running turn |
+| `answer` | Answers an approval or a question |
+
+The pairing server accepts only `pair`, with the one-time code.
+
+| Event | Meaning |
+| --- | --- |
+| `item` | Adds or replaces a message, a tool card or a notice |
+| `draft`, `delta` | Text Claude is still writing: set, or extended |
+| `ask`, `ask-done` | An approval or question waiting for you, and its end |
+| `status` | Running, waiting for you, or idle |
+| `meta` | The session's model and permission mode |
+| `turn` | A turn finished, with its duration and cost |
+
+The daemon turns Claude Code's messages into these few shapes, so the app
+stays simple. Tool output is cut to 4,000 characters, a snapshot carries the
+last 400 items, and subagents' own messages are left out.
 
 ## Connection and security
 
@@ -368,10 +390,20 @@ Kotlin with Jetpack Compose.
 
 ## Daemon
 
-TypeScript on Node 18.14 or later, which the SDK requires. It is installed as
-a `kite` command with `daemon`, `pair`, `devices`, `status`, `logs`,
-`reload-env` and the internal `pipe`, and is run by a LaunchAgent that
-restarts it. It needs the `tailcat` command on the Mac.
+TypeScript, run directly by Node 24 or later, which strips the types. It is
+installed as a `kite` command with `daemon`, `install`, `uninstall`, `pair`,
+`devices`, `status`, `logs`, `reload-env` and the internal `pipe`.
+`kite install` adds a LaunchAgent that starts it at login and restarts it. It
+needs the `tailcat` command on the Mac.
+
+- **Settings:** `~/Library/Application Support/Kite/config.json`, with `root`
+  (default `~/src/github`), `idleMinutes` (default 15) and an optional
+  `model`. Paired phones are in `devices.json` next to it.
+- **Logs:** `~/Library/Logs/Kite`: `kite.log`, and `approvals.log` with every
+  answer given from a phone.
+- **Tailcat key:** the main server uses a saved key named `kite`, created on
+  first run with its relay region fixed, so the phone's stored address keeps
+  working.
 
 ## Milestones
 
