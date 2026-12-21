@@ -13,7 +13,7 @@ The daemon runs `tailcat` (`brew install tailcat`) as a child process and
 restarts it if it exits:
 
 ```sh
-tailcat serve --key=kite --allow=<paired phone keys> exec -- kite pipe
+tailcat serve --key=kite --log --allow=<paired phone keys> exec -- kite pipe
 ```
 
 - `--key=kite` is a saved server key, so the address stays the same across
@@ -24,6 +24,10 @@ tailcat serve --key=kite --allow=<paired phone keys> exec -- kite pipe
 - `exec` starts `kite pipe` for each connection with the phone's key in
   `$TAILCAT_PEER_KEY`. The pipe passes that key to the daemon, which checks
   it again and knows which device is talking.
+- `--log` writes a line to `~/Library/Logs/Kite/kite.log` for each phone
+  that connects or is refused, with its key and whether it came directly or
+  through a relay. A refused key that is not one of yours means someone has
+  the address.
 - Nothing listens on the network. The daemon's socket is local and owner-only.
 
 ## Pairing
