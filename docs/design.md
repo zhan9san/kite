@@ -163,42 +163,11 @@ sleeps as usual. Closing a MacBook's lid still puts it to sleep.
 
 ### Forking from any message
 
-Every message in a chat has "Fork from here". Claude Desktop's Code tab
-takes the same approach: it restarts the conversation with the usual options
-plus three more:
-
-- `resume`: the original session's ID.
-- `resumeSessionAt`: the UUID of the last entry of the turn to keep.
-- `forkSession: true`: continue under a new session ID and leave the original
-  as it was.
-
-Details:
-
-- The SDK turns these into
-  `claude -p --resume <id> --resume-session-at <uuid> --fork-session`.
-  `--resume-session-at` is not in `claude --help` and works only in headless
-  mode; an interactive `claude --resume` ignores it. Forking from any point is
-  something Kite can do and the terminal cannot.
-- The fork is a new session. The original is unchanged and still resumes from
-  the terminal or Kite.
-- Message UUIDs come from `getSessionMessages()` and from streamed events.
-- Fork at the last entry of the turn being kept. Claude Code refuses a cut
-  that would drop part of that turn, such as a tool result it completed
-  before an Esc. Passing `resumeDropsTurn`, the prompt UUID of the turn being
-  dropped, makes Claude Code check that nothing else is lost. A
-  refusal starts with `Resume rejected by --resume-drops-turn:`; resume the
-  whole session instead of retrying, since the same request always fails.
-- Forking branches only the conversation. "Fork and restore files" first calls
-  `rewindFiles(userMessageId)` on the original session, which needs
-  `enableFileCheckpointing`. Its `dryRun` option lists what would change, for
-  the phone to show before confirming.
-- Rewind in the terminal's sense is the same fork, with the phone switching the
-  chat to the new session and keeping the original in the session list.
-
-The SDK's `forkSession(sessionId, { upToMessageId, title })` is the other way:
-it copies the transcript into a new session without starting Claude Code.
-The copy has no file snapshots, so `rewindFiles()` cannot go back past the
-fork.
+Every message in a chat has "Fork from here", as in Claude Desktop's Code
+tab. It continues the conversation from that message under a new session and
+leaves the original as it was, optionally restoring files too. Forking from
+any point is something Kite can do and the terminal cannot. See
+[Forking from any message](forking.md).
 
 ### Reconnecting
 
@@ -237,7 +206,7 @@ Notes on the table:
 - Slash commands are sent as message text, as in `claude -p`. Headless Claude
   Code 2.1.353 offered 55 on this Mac, including `/compact`, `/clear`,
   `/review`, `/loop`, `/usage` and every installed skill.
-- Rewinding and forking: see [Forking from any message](#forking-from-any-message).
+- Rewinding and forking: see [Forking from any message](forking.md).
 - Plugins are installed by running `claude plugin …` on the Mac, then
   `reloadPlugins()`.
 - Dropped, since they belong to a terminal: themes, vim mode, the status line,
@@ -291,89 +260,19 @@ last 400 items, and subagents' own messages are left out.
 ## Connection and security
 
 Kite is remote access to your Mac: whoever holds a paired phone can run
-commands there. The design keeps that set of people to you.
+commands there. The design keeps that set of people to you:
 
-### Tailcat on the Mac
+- Tailcat refuses every phone that is not paired, before Kite sees a byte,
+  and nothing on the Mac listens on the network.
+- Pairing scans a QR code with a one-time code that expires after five
+  minutes. `kite devices revoke` removes a phone.
+- Tailcat's WireGuard encrypts everything, relayed or not. Kite adds no layer
+  of its own.
+- Claude credentials stay on the Mac, and Kite never answers an ask on its
+  own.
+- One phone can pair with several Macs: see [Several Macs](several-macs.md).
 
-The daemon runs `tailcat` (`brew install tailcat`) as a child process and
-restarts it if it exits:
-
-```sh
-tailcat serve --key=kite --allow=<paired phone keys> exec -- kite pipe
-```
-
-- `--key=kite` is a saved server key, so the address stays the same across
-  restarts and phones keep working.
-- `--allow` refuses every client key that is not a paired phone, at the
-  tunnel, before Kite sees a byte. A leaked address alone is not enough to
-  connect.
-- `exec` starts `kite pipe` for each connection with the phone's key in
-  `$TAILCAT_PEER_KEY`. The pipe passes that key to the daemon, which checks
-  it again and knows which device is talking.
-- Nothing listens on the network. The daemon's socket is local and owner-only.
-
-### Pairing
-
-1. `kite pair` starts a second, short-lived Tailcat server with a new key and
-   shows a QR code holding its address and a one-time code. Both expire after
-   five minutes.
-2. The app creates its own Tailcat client key, connects to that address and
-   sends the code.
-3. The daemon reads the phone's key from `$TAILCAT_PEER_KEY`, records the
-   device, and replies with the main server's address and its host ID.
-4. The daemon restarts the main server with the new key in `--allow`. The
-   phone reconnects there from then on.
-
-The phone's private key is encrypted with a key held in the Android Keystore.
-
-`kite devices` lists phones. `kite devices revoke` removes one, for example a
-lost phone: the daemon drops its connections and restarts the main server
-without its key.
-
-### Several Macs
-
-One phone can pair with several Macs. It uses the same key for each, and each
-Mac's `--allow` list holds that key, so pairing another Mac is the same
-`kite pair` and scan.
-
-- The app connects to one Mac at a time, the current one. The Mac's name in
-  the session list's title switches to another Mac or adds one; switching
-  closes the connection to the old Mac and goes to the new one's sessions.
-- Each Mac has a host ID, a random value made once and kept in `host-id`. A
-  phone pairing again with a Mac it already has, for example after the Mac's
-  address changed, replaces that entry instead of adding a second one. It
-  matches an entry by host ID, or else by address, so older daemons that send
-  no host ID still match while their address stays the same.
-- A Mac can be given a name on the phone, which replaces the name the Mac
-  reports. Two Macs with the same name, such as "MacBook-Pro", are easy to
-  tell apart that way.
-- Removing a Mac on the phone only forgets it there. The Mac still accepts the
-  phone until `kite devices revoke` runs on it.
-- A lost or stolen phone has to be revoked on every Mac it was paired with.
-- From milestone 3, a push says which Mac sent it, so opening it switches to
-  that Mac.
-- The protocol and the app's code call a Mac a host, so a daemon on another
-  system would need no protocol change.
-
-### Encryption and relays
-
-Tailcat is WireGuard: the server key in the address proves the phone reached
-your Mac, the `--allow` list proves the Mac is talking to a paired phone, and
-the address's pre-shared key adds post-quantum protection. Kite adds no
-encryption layer of its own.
-
-Phone and Mac connect directly when they can. When they cannot, encrypted
-packets go through Tailcat's free, rate-limited DERP relays, which cannot read
-them. If the rate limit becomes a problem, run your own `derper` and point
-both sides at it.
-
-### Other rules
-
-- Claude credentials stay on the Mac. The phone never has a Claude sign-in.
-- Kite adds no reviewer and no sandbox, and never answers an ask on its own.
-- The daemon logs each approval with the device that gave it to
-  `~/Library/Logs/Kite`, without message content or environment values.
-- The app can require fingerprint or face unlock to open and to approve.
+See [Connection and security](security.md) for how each of these works.
 
 ## Notifications
 
