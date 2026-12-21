@@ -109,6 +109,14 @@
     <string name="truncated">Earlier messages are left out on the phone.</string>
     <string name="working">Working…</string>
     <string name="output">Output</string>
+    <string name="tool_done">Done</string>
+    <string name="tool_failed">Failed</string>
+    <plurals name="tool_steps">
+        <item quantity="one">%d step</item>
+        <item quantity="other">%d steps</item>
+    </plurals>
+    <string name="ask_approval_label">Claude needs your approval</string>
+    <string name="ask_question_label">Claude has a question</string>
     <string name="ask_allow">Allow %1$s?</string>
     <string name="deny">Deny</string>
     <string name="allow">Allow</string>
