@@ -134,6 +134,6 @@ fun EmptyState(title: String, modifier: Modifier = Modifier, text: String? = nul
 @Composable
 fun KiteLogo(size: Dp = 88.dp) {
     Box(Modifier.size(size).clip(CircleShape).background(colorResource(R.color.ic_launcher_background))) {
-        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.fillMaxSize())
+        Image(painterResource(R.mipmap.ic_launcher_foreground), contentDescription = null, modifier = Modifier.fillMaxSize())
     }
 }
