@@ -12,7 +12,7 @@ it with its own:
 - **The Mac is newer**, after `brew upgrade kite`: the session list shows
   "Kite 0.2.0 is available", with **Update** and **Later**.
 - **The app is newer:** the banner says to run `brew upgrade kite`, then
-  `brew services restart kite`, on that Mac.
+  `kite restart`, on that Mac.
 - **Later** or **Hide** hides the banner until a Mac reports another version.
   With several Macs, the banner follows the current one.
 
@@ -61,11 +61,17 @@ The app declares `REQUEST_INSTALL_PACKAGES` for this, and
 ## Updating the Mac
 
 ```sh
-brew upgrade kite && brew services restart kite
+brew upgrade kite && kite restart
 ```
 
 A release updates the formula in `zhan9san/tap`, so `brew upgrade` finds it.
 Phones see the new version once they next connect to that Mac.
+
+`kite restart` asks launchd to stop the daemon and start it again, so it also
+works from a Claude session you started on the phone, which ends the session's
+turn while the phone reconnects. `brew services restart kite` does not: it
+stops the daemon, which ends every process the daemon started, `brew` itself
+included when it runs from such a session, so the daemon never starts again.
 
 ## Why this way
 

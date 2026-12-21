@@ -76,7 +76,7 @@ jobs:
         run: |
           apk_sha=$(sha256sum "$RUNNER_TEMP/kite.apk" | cut -d' ' -f1)
           notes=$(cat <<EOF
-          **Mac:** \`brew install zhan9san/tap/kite\`, or \`brew upgrade kite && brew services restart kite\`.
+          **Mac:** \`brew install zhan9san/tap/kite\`, or \`brew upgrade kite && kite restart\`.
 
           **Phone:** download \`kite.apk\` below and install it.
 

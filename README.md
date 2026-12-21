@@ -42,12 +42,12 @@ removes them.
 
 To start sessions under another folder, set `root` in
 `~/Library/Application Support/Kite/config.json`, for example
-`{ "root": "~/code" }`, then run `brew services restart kite`.
+`{ "root": "~/code" }`, then run `kite restart`.
 
 ## Updating
 
 ```sh
-brew upgrade kite && brew services restart kite
+brew upgrade kite && kite restart
 ```
 
 Then open Kite on the phone: it offers the matching update at the top of the

@@ -5,7 +5,7 @@ import { connect } from "node:net";
 import { dirname } from "node:path";
 import { createInterface, type Interface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { fromHomebrew, kitePaths, LAUNCH_AGENT_LABEL, stablePath, tilde } from "./paths.ts";
+import { fromHomebrew, kitePaths, LAUNCH_AGENT_LABEL, loadedService, stablePath, tilde } from "./paths.ts";
 import { VERSION } from "./version.ts";
 
 const USAGE = `kite: use Claude Code on this Mac from the Kite phone app
@@ -13,6 +13,7 @@ const USAGE = `kite: use Claude Code on this Mac from the Kite phone app
   kite daemon               run the daemon in this terminal
   kite install              run the daemon at login, as a LaunchAgent
   kite uninstall            remove the LaunchAgent
+  kite restart              restart the daemon, also from a chat on the phone
   kite pair                 show a QR code to pair a phone
   kite devices              list paired phones
   kite devices revoke <id>  unpair a phone
@@ -214,6 +215,37 @@ function uninstall(): void {
   console.log("Removed the LaunchAgent. The daemon no longer runs at login.");
 }
 
+/**
+ * Restarts the daemon through launchd. `brew services restart kite` stops the
+ * daemon and then starts it, but stopping it ends every process it started:
+ * run from a Claude session on the phone, that includes brew itself, so the
+ * daemon never starts again. launchd does both steps here, and launchctl runs
+ * in its own process group, so the restart finishes even when this command
+ * does not.
+ */
+function restart(): void {
+  const domain = `gui/${process.getuid!()}`;
+  const label = loadedService((l) => spawnSync("launchctl", ["print", `${domain}/${l}`], { stdio: "ignore" }).status === 0);
+  if (!label) {
+    console.error("Kite is not running as a LaunchAgent. Start it with: brew services start kite (or kite install)");
+    process.exitCode = 1;
+    return;
+  }
+  console.log("Restarting the Kite daemon. A phone reconnects on its own; a chat that ran this command stops here.");
+  const kickstart = spawn("launchctl", ["kickstart", "-k", `${domain}/${label}`], { detached: true, stdio: "ignore" });
+  kickstart.on("error", (error) => {
+    console.error(`launchctl kickstart failed: ${error.message}`);
+    process.exitCode = 1;
+  });
+  kickstart.on("exit", (code) => {
+    if (code === 0) console.log("Restarted.");
+    else {
+      console.error(`launchctl kickstart failed with exit code ${code}`);
+      process.exitCode = 1;
+    }
+  });
+}
+
 async function main(): Promise<void> {
   const [command, ...args] = process.argv.slice(2);
   switch (command) {
@@ -266,6 +298,8 @@ async function main(): Promise<void> {
       return install();
     case "uninstall":
       return uninstall();
+    case "restart":
+      return restart();
     case "version":
     case "--version":
       console.log(VERSION);

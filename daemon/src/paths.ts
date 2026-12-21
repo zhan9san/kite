@@ -17,6 +17,14 @@ export interface Paths {
 
 export const LAUNCH_AGENT_LABEL = "io.github.zhan9san.kite";
 
+/** The LaunchAgents that can run the daemon: Homebrew's, under its current and its older name, and kite install's. */
+export const SERVICE_LABELS = ["sh.brew.kite", "homebrew.mxcl.kite", LAUNCH_AGENT_LABEL];
+
+/** The first of [SERVICE_LABELS] that launchd has loaded, if any. */
+export function loadedService(isLoaded: (label: string) => boolean): string | undefined {
+  return SERVICE_LABELS.find(isLoaded);
+}
+
 export function kitePaths(env: NodeJS.ProcessEnv = process.env): Paths {
   const home = homedir();
   const custom = env.KITE_HOME;

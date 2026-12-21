@@ -114,7 +114,7 @@ builds exactly the committed jar, byte for byte.
    [release key](keys.md#release-key), publishes the GitHub release and points
    `Formula/kite.rb` in `zhan9san/homebrew-tap` at the tag. To rerun it for
    an existing tag, start it from the Actions tab.
-4. `brew update && brew upgrade kite && brew services restart kite`, then
+4. `brew update && brew upgrade kite && kite restart`, then
    tap **Update** in Kite on the phone. A phone sees a release only once its
    Mac runs it; see [Updates](updates.md).
 
