@@ -12,7 +12,7 @@ sealed interface ChatRow {
         override val key get() = "tools:" + items.first().id
 
         /** The tool still running, if any. */
-        val running get() = items.lastOrNull { it.status == null }
+        val running get() = items.lastOrNull { it.running }
         val failed get() = items.count { it.status == "error" }
     }
 }

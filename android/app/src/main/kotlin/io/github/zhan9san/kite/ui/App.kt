@@ -1,17 +1,10 @@
 package io.github.zhan9san.kite.ui
 
-import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,18 +19,6 @@ import io.github.zhan9san.kite.Link
 import io.github.zhan9san.kite.R
 import io.github.zhan9san.kite.Screen
 import io.github.zhan9san.kite.UpdateState
-
-@Composable
-fun KiteTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val context = LocalContext.current
-    val colors = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> darkColorScheme()
-        else -> lightColorScheme()
-    }
-    MaterialTheme(colorScheme = colors, content = content)
-}
 
 @Composable
 fun KiteApp(model: KiteViewModel, onFinish: () -> Unit) {
@@ -87,6 +68,10 @@ fun connectionLabel(state: Link.State): String = when (state) {
     Link.State.Offline, is Link.State.Failed -> stringResource(R.string.offline)
 }
 
-/** "5 minutes ago", in the phone's language. */
-fun ago(millis: Long): String =
-    android.text.format.DateUtils.getRelativeTimeSpanString(millis, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString()
+/** "Just now" or "5 minutes ago", in the phone's language. */
+@Composable
+fun ago(millis: Long): String {
+    val now = System.currentTimeMillis()
+    if (now - millis < android.text.format.DateUtils.MINUTE_IN_MILLIS) return stringResource(R.string.just_now)
+    return android.text.format.DateUtils.getRelativeTimeSpanString(millis, now, android.text.format.DateUtils.MINUTE_IN_MILLIS).toString()
+}

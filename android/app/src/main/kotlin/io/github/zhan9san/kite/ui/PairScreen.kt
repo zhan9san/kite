@@ -1,6 +1,5 @@
 package io.github.zhan9san.kite.ui
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -88,7 +86,7 @@ fun PairScreen(model: KiteViewModel) {
         ) {
             if (first) {
                 Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Logo()
+                    KiteLogo()
                     Spacer(Modifier.height(16.dp))
                     Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
                     Text(
@@ -112,6 +110,10 @@ fun PairScreen(model: KiteViewModel) {
                         }
                 },
                 enabled = !working,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
                 contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                 modifier = Modifier.fillMaxWidth().height(56.dp),
             ) {
@@ -148,14 +150,6 @@ fun PairScreen(model: KiteViewModel) {
                 }
             }
         }
-    }
-}
-
-/** The launcher icon, drawn from its layers since an adaptive icon can't be painted directly. */
-@Composable
-private fun Logo() {
-    Box(Modifier.size(88.dp).clip(CircleShape).background(colorResource(R.color.ic_launcher_background))) {
-        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.fillMaxSize())
     }
 }
 

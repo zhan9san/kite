@@ -30,7 +30,7 @@ On the phone:
 2. Open Kite, tap **Scan QR code** and scan the code from `kite pair`.
    Scanning needs Google Play services; without it, paste the link that
    `kite pair` prints.
-3. Tap **New session**, pick a folder under `~/src/github` and say what Claude
+3. Tap **New chat**, pick a project under `~/src/github` and say what Claude
    should do. Approve its tool calls on the phone.
 
 `kite status` shows what the daemon is doing, and `kite logs` follows its log.

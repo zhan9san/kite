@@ -24,14 +24,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,7 +46,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,7 +58,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -73,8 +73,11 @@ import io.github.zhan9san.kite.Item
 import io.github.zhan9san.kite.KiteViewModel
 import io.github.zhan9san.kite.Link
 import io.github.zhan9san.kite.R
+import io.github.zhan9san.kite.ToolAction
 import io.github.zhan9san.kite.chatRows
 import io.github.zhan9san.kite.questionAnswers
+import io.github.zhan9san.kite.toolAction
+import io.github.zhan9san.kite.toolCounts
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,6 +88,9 @@ fun ChatScreen(model: KiteViewModel) {
     val problem by model.problem.collectAsStateWithLifecycle()
     val host by model.host.collectAsStateWithLifecycle()
     val state = chat
+    var menu by remember { mutableStateOf(false) }
+    var details by remember { mutableStateOf(false) }
+    var text by remember { mutableStateOf("") }
 
     Scaffold(
         topBar = {
@@ -92,17 +98,31 @@ fun ChatScreen(model: KiteViewModel) {
                 navigationIcon = { IconButton(onClick = { model.back() }) { Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back)) } },
                 title = {
                     Column {
-                        Text(state?.session?.title ?: stringResource(R.string.loading), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val folder = state?.session?.folder?.let { it.ifEmpty { root } }
-                        val offline = if (connection != Link.State.Connected) connectionLabel(connection) else null
-                        val line = listOfNotNull(folder, statusLabel(state?.status), offline)
-                        Text(line.joinToString(" · "), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(state?.session?.title ?: stringResource(R.string.loading), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        state?.session?.let {
+                            Text(
+                                projectName(it.folder, root),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 },
                 actions = {
                     if (state?.running == true) {
                         IconButton(onClick = { model.stop() }) {
                             Icon(painterResource(R.drawable.ic_stop), stringResource(R.string.stop), tint = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.more)) }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.details)) }, enabled = state != null, onClick = {
+                                menu = false
+                                details = true
+                            })
                         }
                     }
                 },
@@ -113,7 +133,10 @@ fun ChatScreen(model: KiteViewModel) {
                 for (ask in state?.asks.orEmpty()) {
                     key(ask.id) { AskCard(ask, model) }
                 }
-                InputBar(enabled = state != null && connection == Link.State.Connected) { model.send(it) }
+                Composer(text, { text = it }, stringResource(R.string.message_hint), canSend = state != null && connection == Link.State.Connected && text.isNotBlank()) {
+                    model.send(text.trim())
+                    text = ""
+                }
             }
         },
     ) { padding ->
@@ -126,13 +149,31 @@ fun ChatScreen(model: KiteViewModel) {
             }
         }
     }
+
+    if (details && state != null) {
+        val session = state.session
+        AlertDialog(
+            onDismissRequest = { details = false },
+            title = { Text(stringResource(R.string.details)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Detail(stringResource(R.string.details_folder), if (session.folder.isEmpty()) root else "$root/${session.folder}")
+                    session.branch?.let { Detail(stringResource(R.string.details_branch), it) }
+                    state.model?.let { Detail(stringResource(R.string.details_model), it) }
+                    state.mode?.let { Detail(stringResource(R.string.details_mode), it) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { details = false }) { Text(stringResource(R.string.close)) } },
+        )
+    }
 }
 
 @Composable
-private fun statusLabel(status: String?): String? = when (status) {
-    "running" -> stringResource(R.string.status_running)
-    "waiting" -> stringResource(R.string.status_waiting)
-    else -> null
+private fun Detail(label: String, value: String) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SelectionContainer { Text(value, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace) }
+    }
 }
 
 @Composable
@@ -145,7 +186,7 @@ private fun Messages(state: ChatState, modifier: Modifier) {
         val lastVisible = list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
         if (total > 0 && (lastVisible >= total - 3 || list.firstVisibleItemIndex == 0)) list.scrollToItem(total - 1)
     }
-    LazyColumn(modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (state.truncated) {
             item(key = "truncated") { Notice(stringResource(R.string.truncated), error = false) }
         }
@@ -173,12 +214,12 @@ private fun ItemView(item: Item) {
     when (item.kind) {
         "user" -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             Surface(
-                color = MaterialTheme.colorScheme.primaryContainer,
+                color = MaterialTheme.colorScheme.secondaryContainer,
                 shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 4.dp, bottomStart = 20.dp),
                 modifier = Modifier.widthIn(max = 320.dp),
             ) {
                 SelectionContainer {
-                    Text(item.text.orEmpty(), modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+                    Text(item.text.orEmpty(), modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }
@@ -219,9 +260,8 @@ private fun ToolGroup(group: ChatRow.Tools) {
         group.failed > 0 -> "error"
         else -> "done"
     }
-    val steps = pluralStringResource(R.plurals.tool_steps, group.items.size, group.items.size)
     ToolBox {
-        ToolHeader(status, running?.let { it.title ?: it.name.orEmpty() } ?: steps, open) { open = !open }
+        ToolHeader(status, running?.let { toolLabel(it) } ?: toolSummary(group.items), open) { open = !open }
         if (open) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             for (item in group.items) key(item.id) { ToolBody(item) }
@@ -234,7 +274,7 @@ private fun ToolBody(item: Item) {
     var open by remember(item.id) { mutableStateOf(false) }
     val detail = item.detail?.takeIf { it.isNotBlank() }
     val output = item.output?.takeIf { it.isNotBlank() }
-    ToolHeader(item.status, item.title ?: item.name.orEmpty(), open, if (detail != null || output != null) ({ open = !open }) else null)
+    ToolHeader(item.status, toolLabel(item), open, if (detail != null || output != null) ({ open = !open }) else null)
     if (open) {
         Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             detail?.let { Code(it) }
@@ -255,9 +295,10 @@ private fun ToolHeader(status: String?, title: String, open: Boolean, onClick: (
     ) {
         Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
             when (status) {
-                null -> CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
                 "error" -> Icon(painterResource(R.drawable.ic_error), stringResource(R.string.tool_failed), tint = MaterialTheme.colorScheme.error)
-                else -> Icon(painterResource(R.drawable.ic_check), stringResource(R.string.tool_done), tint = MaterialTheme.colorScheme.primary)
+                "done" -> Icon(painterResource(R.drawable.ic_check), stringResource(R.string.tool_done), tint = MaterialTheme.colorScheme.primary)
+                // The daemon marks a call "running" until its result arrives.
+                else -> CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
             }
         }
         Text(
@@ -381,36 +422,39 @@ private fun QuestionForm(ask: Ask, model: KiteViewModel) {
     }
 }
 
+/** "Read Store.kt", or "Reading Store.kt" while it runs; a command in Claude's own words when it gave them. */
 @Composable
-private fun InputBar(enabled: Boolean, onSend: (String) -> Unit) {
-    var text by remember { mutableStateOf("") }
-    val field = MaterialTheme.colorScheme.surfaceContainerHigh
-    Surface(color = MaterialTheme.colorScheme.surface) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextField(
-                value = text,
-                onValueChange = { text = it },
-                placeholder = { Text(stringResource(R.string.message_hint)) },
-                maxLines = 6,
-                shape = RoundedCornerShape(28.dp),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = field,
-                    unfocusedContainerColor = field,
-                    disabledContainerColor = field,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    disabledIndicatorColor = Color.Transparent,
-                ),
-                modifier = Modifier.weight(1f),
-            )
-            FilledIconButton(
-                onClick = {
-                    onSend(text.trim())
-                    text = ""
-                },
-                enabled = enabled && text.isNotBlank(),
-                modifier = Modifier.size(56.dp),
-            ) { Icon(painterResource(R.drawable.ic_send), stringResource(R.string.send)) }
-        }
+private fun toolLabel(item: Item): String {
+    val action = toolAction(item)
+    val now = item.running
+    val file = action.target ?: stringResource(R.string.tool_a_file)
+    return when (action.kind) {
+        ToolAction.Kind.Command -> action.target ?: stringResource(if (now) R.string.tool_command_now else R.string.tool_command)
+        ToolAction.Kind.Read -> stringResource(if (now) R.string.tool_read_now else R.string.tool_read, file)
+        ToolAction.Kind.Edit -> stringResource(if (now) R.string.tool_edit_now else R.string.tool_edit, file)
+        ToolAction.Kind.Write -> stringResource(if (now) R.string.tool_write_now else R.string.tool_write, file)
+        ToolAction.Kind.Search -> stringResource(if (now) R.string.tool_search_now else R.string.tool_search)
+        ToolAction.Kind.Web -> stringResource(if (now) R.string.tool_web_now else R.string.tool_web)
+        ToolAction.Kind.WebSearch -> stringResource(if (now) R.string.tool_web_search_now else R.string.tool_web_search)
+        ToolAction.Kind.Helper -> action.target ?: stringResource(if (now) R.string.tool_helper_now else R.string.tool_helper)
+        ToolAction.Kind.Plan -> stringResource(if (now) R.string.tool_plan_now else R.string.tool_plan)
+        ToolAction.Kind.Question -> stringResource(if (now) R.string.tool_question_now else R.string.tool_question)
+        ToolAction.Kind.Other -> stringResource(if (now) R.string.tool_other_now else R.string.tool_other, action.target ?: item.name.orEmpty())
     }
 }
+
+/** "Read 3 files, ran 2 commands" for a group of tool calls. */
+@Composable
+private fun toolSummary(items: List<Item>): String =
+    toolCounts(items).map { (kind, count) ->
+        val words = when (kind) {
+            ToolAction.Kind.Command -> R.plurals.count_command
+            ToolAction.Kind.Read -> R.plurals.count_read
+            ToolAction.Kind.Edit -> R.plurals.count_edit
+            ToolAction.Kind.Write -> R.plurals.count_write
+            ToolAction.Kind.Search -> R.plurals.count_search
+            ToolAction.Kind.Web -> R.plurals.count_web
+            else -> R.plurals.count_other
+        }
+        pluralStringResource(words, count, count)
+    }.joinToString(", ").replaceFirstChar { it.uppercase() }

@@ -22,5 +22,7 @@ class ChatRowsTest {
         assertEquals("3", group.running?.id)
         assertEquals(1, group.failed)
         assertEquals(null, (chatRows(listOf(tool("1"), tool("2"))).single() as ChatRow.Tools).running)
+        // The daemon marks a call "running" until its result arrives.
+        assertEquals("2", (chatRows(listOf(tool("1"), tool("2", "running"))).single() as ChatRow.Tools).running?.id)
     }
 }
