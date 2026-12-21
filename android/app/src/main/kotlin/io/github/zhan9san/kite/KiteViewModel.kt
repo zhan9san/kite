@@ -5,7 +5,9 @@ import android.os.Build
 import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,7 +29,9 @@ sealed interface Screen {
 
 sealed interface PairingState {
     data object Idle : PairingState
-    data object Working : PairingState
+
+    /** Waiting for the Mac, where `kite pair` asks whether this phone's [fingerprint] is the one it shows. */
+    data class Working(val fingerprint: String) : PairingState
     data class Failed(val message: String) : PairingState
 }
 
@@ -58,6 +62,9 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
     val root = MutableStateFlow("~")
     val chat = MutableStateFlow<ChatState?>(null)
     val pairing = MutableStateFlow<PairingState>(PairingState.Idle)
+
+    /** A pairing link from outside the app, waiting for the person to confirm it. */
+    val pairOffer = MutableStateFlow<PairLink?>(null)
     val creating = MutableStateFlow(false)
 
     /** Why the last attempt to reach the current host failed, until it connects again. */
@@ -66,6 +73,7 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
     /** A short message for a snackbar. */
     val message = MutableStateFlow<String?>(null)
 
+    private var pairJob: Job? = null
     private var opening = false
     private val buffered = mutableListOf<Frame>()
     private var stopJob: Job? = null
@@ -344,21 +352,70 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Pairs with the link from the QR code scanned or pasted on the pairing screen. */
     fun pair(text: String) {
         val parsed = PairLink.parse(text)
         if (parsed == null) {
             pairing.value = PairingState.Failed(getApplication<Application>().getString(R.string.pair_bad_link))
             return
         }
-        if (pairing.value == PairingState.Working) return
-        pairing.value = PairingState.Working
-        viewModelScope.launch {
+        pair(parsed)
+    }
+
+    /**
+     * A pairing link opened from outside the app. Pairing makes that Mac the
+     * current one, which then sees everything sent from Kite, and any web page
+     * or app can open such a link, so the person confirms it first.
+     */
+    fun offerPair(text: String) {
+        val parsed = PairLink.parse(text)
+        if (parsed == null) {
+            message.value = getApplication<Application>().getString(R.string.pair_bad_link)
+            return
+        }
+        pairOffer.value = parsed
+    }
+
+    fun acceptPairOffer() {
+        val offer = pairOffer.value ?: return
+        pairOffer.value = null
+        // The pairing screen shows the phone's code and how pairing went.
+        if (screen.value != Screen.Pair) addHost()
+        pair(offer)
+    }
+
+    fun dismissPairOffer() {
+        pairOffer.value = null
+    }
+
+    /** Stops waiting for the Mac, which may never answer if `kite pair` was stopped while it asked. */
+    fun cancelPairing() {
+        pairJob?.cancel()
+        pairJob = null
+        if (pairing.value is PairingState.Working) pairing.value = PairingState.Idle
+    }
+
+    private fun pair(link: PairLink) {
+        if (pairing.value is PairingState.Working) return
+        val key = try {
+            store.key
+        } catch (error: Exception) {
+            pairing.value = PairingState.Failed(getApplication<Application>().getString(R.string.key_unavailable, error.message))
+            return
+        }
+        pairing.value = PairingState.Working(key.fingerprint())
+        pairJob = viewModelScope.launch {
             try {
-                val result = pairWithMac(parsed, store.key, phoneName())
+                val result = pairWithMac(link, key, phoneName())
                 store.add(Host(result.address, result.mac, result.device, result.hostId))
                 pairing.value = PairingState.Idle
                 reset()
                 connect()
+            } catch (error: TimeoutCancellationException) {
+                pairing.value = PairingState.Failed(error.message ?: getApplication<Application>().getString(R.string.pair_failed))
+            } catch (error: CancellationException) {
+                // Cancelled on the pairing screen.
+                throw error
             } catch (error: Exception) {
                 pairing.value = PairingState.Failed(error.message ?: getApplication<Application>().getString(R.string.pair_failed))
             }

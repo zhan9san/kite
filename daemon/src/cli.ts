@@ -3,7 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { dirname } from "node:path";
-import { createInterface } from "node:readline";
+import { createInterface, type Interface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { fromHomebrew, kitePaths, LAUNCH_AGENT_LABEL, stablePath, tilde } from "./paths.ts";
 import { VERSION } from "./version.ts";
@@ -26,8 +26,16 @@ const paths = kitePaths();
 
 type Reply = { ok: boolean; result?: any; error?: string };
 
+/** The connection a command has open to the daemon, for answering its questions. */
+interface DaemonLink {
+  /** False once either side has hung up. */
+  readonly open: boolean;
+  answer(value: unknown): void;
+  hangUp(): void;
+}
+
 /** Sends one command to the running daemon and passes each reply line on. */
-function control(cmd: string, extra: Record<string, unknown>, onReply: (reply: Reply) => void): Promise<void> {
+function control(cmd: string, extra: Record<string, unknown>, onReply: (reply: Reply, daemon: DaemonLink) => void): Promise<void> {
   return new Promise((resolve) => {
     const socket = connect(paths.socket);
     socket.on("error", (error: NodeJS.ErrnoException) => {
@@ -39,13 +47,22 @@ function control(cmd: string, extra: Record<string, unknown>, onReply: (reply: R
       process.exitCode = 1;
       resolve();
     });
+    const daemon: DaemonLink = {
+      get open() {
+        return socket.writable;
+      },
+      answer: (value) => {
+        if (socket.writable) socket.write(JSON.stringify(value) + "\n");
+      },
+      hangUp: () => socket.destroy(),
+    };
     socket.on("connect", () => socket.write(JSON.stringify({ hello: "cli", cmd, ...extra }) + "\n"));
     createInterface({ input: socket }).on("line", (line) => {
       const reply = JSON.parse(line) as Reply;
       if (!reply.ok) {
         console.error(reply.error);
         process.exitCode = 1;
-      } else onReply(reply);
+      } else onReply(reply, daemon);
     });
     socket.on("close", () => resolve());
     process.once("SIGINT", () => socket.destroy());
@@ -63,10 +80,50 @@ function pipe(pair: boolean): void {
   socket.on("close", () => process.exit(0));
 }
 
+/** Asks a yes-or-no question on the terminal; anything but y or yes, or end of input, is no. */
+function confirm(question: string, onInterrupt: () => void): { answer: Promise<boolean>; prompt: Interface } {
+  const prompt = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = new Promise<boolean>((resolve) => {
+    prompt.on("close", () => {
+      resolve(false);
+      // Nothing more is read, and an open stdin would keep `kite pair` from exiting.
+      if (typeof process.stdin.unref === "function") process.stdin.unref();
+    });
+    // Ctrl-C at the prompt reaches readline, not the process.
+    prompt.on("SIGINT", () => {
+      prompt.close();
+      onInterrupt();
+    });
+    prompt.question(question, (text) => {
+      resolve(/^y(es)?$/i.test(text.trim()));
+      prompt.close();
+    });
+  });
+  return { answer, prompt };
+}
+
 async function pairCommand(): Promise<void> {
   const QRCode = (await import("qrcode")).default;
-  await control("pair", {}, async (reply) => {
-    if (reply.result?.link) {
+  let asking: Interface | undefined;
+  let refused = false;
+  let over = false;
+  await control("pair", {}, async (reply, daemon) => {
+    if (reply.result?.confirm) {
+      const { name, fingerprint } = reply.result.confirm as { name: string; fingerprint: string };
+      console.log(`\nA phone named "${name}" wants to pair. Its code is:\n\n    ${fingerprint}\n`);
+      const { answer, prompt } = confirm("Does Kite on your phone show the same code? Pair it? [y/N] ", () => daemon.hangUp());
+      asking = prompt;
+      const yes = await answer;
+      asking = undefined;
+      // Pairing ended while asking, or Ctrl-C hung up: nothing to answer.
+      if (over || !daemon.open) return;
+      daemon.answer({ confirm: yes });
+      if (!yes) {
+        refused = true;
+        process.exitCode = 1;
+        console.log("Not paired. If that was not your phone, someone else saw the QR code. Run kite pair again for a new one.");
+      }
+    } else if (reply.result?.link) {
       const qr = await QRCode.toString(reply.result.link, { type: "terminal", small: true });
       const minutes = Math.round((reply.result.expires - Date.now()) / 60_000);
       console.log(qr);
@@ -74,8 +131,12 @@ async function pairCommand(): Promise<void> {
       console.log(reply.result.link + "\n");
       console.log("Waiting for the phone… (Ctrl-C to stop)");
     } else if ("paired" in (reply.result ?? {})) {
+      // Pairing can end while the question is open, when the code expires or the phone leaves.
+      over = true;
+      asking?.close();
       const device = reply.result.paired;
-      console.log(device ? `Paired ${device.name} (${device.id}).` : "Pairing ended without a phone.");
+      if (device) console.log(`Paired ${device.name} (${device.id}).`);
+      else if (!refused) console.log("Pairing ended without a phone.");
       if (!device) process.exitCode = 1;
     }
   });

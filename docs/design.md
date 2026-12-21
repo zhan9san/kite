@@ -266,7 +266,8 @@ commands there. The design keeps that set of people to you:
 - Tailcat refuses every phone that is not paired, before Kite sees a byte,
   and nothing on the Mac listens on the network.
 - Pairing scans a QR code with a one-time code that expires after five
-  minutes. `kite devices revoke` removes a phone.
+  minutes, and `kite pair` asks you to confirm the phone by a code that both
+  show. `kite devices revoke` removes a phone.
 - Tailcat's WireGuard encrypts everything, relayed or not. Kite adds no layer
   of its own.
 - Claude credentials stay on the Mac, and Kite never answers an ask on its

@@ -5,6 +5,18 @@ import type { Log } from "./log.ts";
 /** The saved Tailcat key the main server uses, so its address never changes. */
 export const KEY_NAME = "kite";
 
+/** A Tailcat address: "tc", then a long base64url run holding the server key and the pre-shared key. */
+const ADDRESS = /\btc[A-Za-z0-9_-]{40,}/g;
+
+/**
+ * Hides Tailcat addresses in a line for the log. The main address never
+ * changes and carries the pre-shared key, so it must not reach a log that
+ * may be pasted into a bug report.
+ */
+export function redactAddresses(line: string): string {
+  return line.replace(ADDRESS, "tc…(address hidden)");
+}
+
 function run(file: string, args: string[], env: Record<string, string>): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(file, args, { env, timeout: 60_000 }, (error, stdout, stderr) =>
@@ -80,7 +92,8 @@ export class TailcatServer {
       }
     });
     createInterface({ input: child.stderr! }).on("line", (line) => {
-      if (line.trim()) log.info(`${name} tailcat: ${line.trim()}`);
+      // Tailcat prints its address on stderr too; the address arrives through --json on stdout.
+      if (line.trim()) log.info(`${name} tailcat: ${redactAddresses(line.trim())}`);
     });
     child.on("error", (error) => log.error(`${name} tailcat failed to start`, error));
     child.on("exit", (code, signal) => {

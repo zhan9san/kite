@@ -63,7 +63,7 @@ fun PairScreen(model: KiteViewModel) {
     val resources = LocalResources.current
     var pasted by remember { mutableStateOf("") }
     var pasting by rememberSaveable { mutableStateOf(false) }
-    val working = state == PairingState.Working
+    val working = state is PairingState.Working
     val first = hosts.isEmpty()
 
     Scaffold(
@@ -122,9 +122,23 @@ fun PairScreen(model: KiteViewModel) {
                 Text(stringResource(R.string.pair_scan))
             }
             when (val s = state) {
-                PairingState.Working -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    Text(stringResource(R.string.pair_working))
+                is PairingState.Working -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Text(stringResource(R.string.pair_working))
+                    }
+                    Text(stringResource(R.string.pair_check_code), style = MaterialTheme.typography.bodyMedium)
+                    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            s.fingerprint,
+                            fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                    TextButton(onClick = { model.cancelPairing() }, modifier = Modifier.align(Alignment.End)) {
+                        Text(stringResource(R.string.cancel))
+                    }
                 }
                 is PairingState.Failed -> Text(s.message, color = MaterialTheme.colorScheme.error)
                 PairingState.Idle -> Unit

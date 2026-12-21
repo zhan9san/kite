@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 /** Appends timestamped lines to a file, and to stderr when run in a terminal. */
@@ -23,6 +23,17 @@ export class Log {
   error(message: string, error?: unknown): void {
     const detail = error instanceof Error ? `: ${error.message}` : error === undefined ? "" : `: ${String(error)}`;
     this.write("error", message + detail);
+  }
+
+  /** Rewrites what the log already holds, for example to hide what an earlier version wrote. */
+  scrub(change: (text: string) => string): void {
+    try {
+      const text = readFileSync(this.file, "utf8");
+      const changed = change(text);
+      if (changed !== text) writeFileSync(this.file, changed, { mode: 0o600 });
+    } catch {
+      // No log yet.
+    }
   }
 
   private write(level: string, message: string): void {

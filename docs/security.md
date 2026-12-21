@@ -30,13 +30,23 @@ tailcat serve --key=kite --allow=<paired phone keys> exec -- kite pipe
 
 1. `kite pair` starts a second, short-lived Tailcat server with a new key and
    shows a QR code holding its address and a one-time code. Both expire after
-   five minutes.
+   five minutes. Only one `kite pair` runs at a time.
 2. The app creates its own Tailcat client key, connects to that address and
    sends the code.
-3. The daemon reads the phone's key from `$TAILCAT_PEER_KEY`, records the
-   device, and replies with the main server's address and its host ID.
-4. The daemon restarts the main server with the new key in `--allow`. The
+3. The daemon reads the phone's key from `$TAILCAT_PEER_KEY`. `kite pair`
+   shows the phone's name and a code made from its key, the first 8 bytes in
+   hex, and asks whether to pair it. The app shows the same code for its own
+   key. Anyone who saw the QR code could have used it first, so you type `y`
+   only when the two codes match. Any other answer refuses the phone, and the
+   QR code is then used up.
+4. The daemon records the device and replies with the main server's address
+   and its host ID.
+5. The daemon restarts the main server with the new key in `--allow`. The
    phone reconnects there from then on.
+
+A `kite://pair` link opened from outside the app, such as from a web page,
+asks before pairing: any page or app can open one, and a paired Mac gets
+everything sent from Kite. Scanning or pasting in the app pairs at once.
 
 The phone's private key is encrypted with a key held in the Android Keystore.
 
@@ -64,4 +74,9 @@ both sides at it.
 - Kite adds no reviewer and no sandbox, and never answers an ask on its own.
 - The daemon logs each approval with the device that gave it to
   `~/Library/Logs/Kite`, without message content or environment values.
+- Tailcat addresses never reach the log. The main address never changes and
+  carries the pre-shared key, and a log may end up in a bug report. The
+  daemon also hides addresses that versions up to 0.2.2 wrote.
+- Phone names lose control characters before they are saved, printed or
+  logged.
 - The app can require fingerprint or face unlock to open and to approve.

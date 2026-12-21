@@ -111,6 +111,16 @@ fun replyResult(frame: Frame): Result<JsonElement?> {
     return if (ok) Result.success(body?.get("result")) else Result.failure(CallException(body?.string("error") ?: "The Mac refused the request"))
 }
 
+/**
+ * The code `kite pair` shows for this phone: the first 8 bytes of its public
+ * key in hex, in groups of four. The person pairing checks that the two match.
+ */
+fun NodePrivateKey.fingerprint(): String =
+    publicKey.rawValue.take(8).joinToString("") { "%02x".format(it) }.chunked(4).joinToString(" ")
+
+/** How long the Mac may take to answer: the pairing code lasts five minutes, and someone confirms there first. */
+private const val PAIR_REPLY_MILLIS = 5 * 60_000L + 30_000L
+
 /** Pairs with `kite pair`'s one-off server, returning the main server's address. */
 suspend fun pairWithMac(link: PairLink, key: NodePrivateKey, phoneName: String): PairResult {
     val line = TailcatLine.open(link.address, key)
@@ -120,7 +130,7 @@ suspend fun pairWithMac(link: PairLink, key: NodePrivateKey, phoneName: String):
             put("name", phoneName)
         }))
         var result: Result<JsonElement?>? = null
-        withTimeout(60_000) {
+        withTimeout(PAIR_REPLY_MILLIS) {
             line.readLines { text ->
                 val frame = runCatching { KiteJson.decodeFromString(Frame.serializer(), text) }.getOrNull()
                 if (frame?.type == "reply") {

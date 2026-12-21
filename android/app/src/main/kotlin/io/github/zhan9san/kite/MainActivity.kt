@@ -43,9 +43,13 @@ class MainActivity : ComponentActivity() {
         model.foreground(false)
     }
 
-    /** A kite://pair link opened from a QR code or `adb shell am start`. */
+    /**
+     * A kite://pair link opened from outside the app, such as a camera app or
+     * `adb shell am start`. Any web page or app can open one, so it waits for
+     * the person to confirm it.
+     */
     private fun handle(intent: Intent?) {
         val data = intent?.data ?: return
-        if (data.scheme == "kite" && data.host == "pair") model.pair(data.toString())
+        if (data.scheme == "kite" && data.host == "pair") model.offerPair(data.toString())
     }
 }

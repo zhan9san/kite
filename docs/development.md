@@ -79,7 +79,8 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 ```
 
 The debug build is its own app, "Kite debug" (`io.github.zhan9san.kite.debug`),
-so it installs next to a release. To pair it over USB without scanning:
+so it installs next to a release. To pair it over USB without scanning, open
+the link, tap **Pair** in the app, then type `y` at `kite pair`:
 
 ```sh
 adb shell am start -a android.intent.action.VIEW -d "'<link from kite pair>'"
@@ -93,6 +94,8 @@ needs a root with a `demo` folder whose `.claude/settings.json` has
 ./gradlew :app:testDebugUnitTest --tests '*LiveDaemonTest' \
   -Pkite.pairLink='<link from kite pair>'
 ```
+
+Type `y` at `kite pair` when it asks about the "JVM test" phone.
 
 The tailcat-kotlin jar under `android/vendor/maven` is built from a pinned
 commit by `android/tools/tailcat/build.sh`; run it only to move to a newer
