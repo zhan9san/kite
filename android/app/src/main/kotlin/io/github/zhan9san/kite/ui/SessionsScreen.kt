@@ -1,6 +1,7 @@
 package io.github.zhan9san.kite.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,12 +11,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -24,12 +27,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -42,13 +42,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.zhan9san.kite.Host
 import io.github.zhan9san.kite.KiteViewModel
 import io.github.zhan9san.kite.Link
 import io.github.zhan9san.kite.Period
@@ -59,6 +58,7 @@ import io.github.zhan9san.kite.sessionList
 import java.time.LocalDate
 import java.time.ZoneId
 
+/** Home: your chats with Claude on the current Mac, the ones waiting for you first. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SessionsScreen(model: KiteViewModel) {
@@ -88,13 +88,14 @@ fun SessionsScreen(model: KiteViewModel) {
                         ) {
                             Column(Modifier.weight(1f, fill = false)) {
                                 Text(host?.shownName ?: stringResource(R.string.app_name), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    connectionLabel(connection),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (connection == Link.State.Connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                // Nothing to say while connected; a problem has its own banner.
+                                if (connection != Link.State.Connected && problem == null) {
+                                    Text(
+                                        connectionLabel(connection),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                             Icon(painterResource(R.drawable.ic_arrow_drop_down), contentDescription = null)
                         }
@@ -153,11 +154,11 @@ fun SessionsScreen(model: KiteViewModel) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
                     if (list.isEmpty && !loading) {
                         item {
-                            Text(
-                                if (connection == Link.State.Connected) stringResource(R.string.sessions_empty, root) else stringResource(R.string.sessions_waiting),
-                                modifier = Modifier.padding(24.dp),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
+                            if (connection == Link.State.Connected) {
+                                EmptyState(stringResource(R.string.sessions_empty_title), text = stringResource(R.string.sessions_empty_text))
+                            } else {
+                                EmptyState(stringResource(R.string.sessions_waiting))
+                            }
                         }
                     }
                     if (list.folders.size > 1) {
@@ -171,14 +172,14 @@ fun SessionsScreen(model: KiteViewModel) {
                     val open = { session: SessionSummary ->
                         if (session.recent && session.status == "idle") warn = session else model.navigate(Screen.Chat(session.id))
                     }
-                    val showFolder = list.folder == null
-                    sessionSection(R.string.needs_you, list.needsYou, root, showFolder, open)
-                    sessionSection(R.string.today, list.periods[Period.Today].orEmpty(), root, showFolder, open)
-                    sessionSection(R.string.yesterday, list.periods[Period.Yesterday].orEmpty(), root, showFolder, open)
-                    sessionSection(R.string.previous_week, list.periods[Period.Week].orEmpty(), root, showFolder, open)
+                    val showProject = list.folder == null
+                    sessionSection(R.string.needs_you, list.needsYou, root, showProject, open)
+                    sessionSection(R.string.today, list.periods[Period.Today].orEmpty(), root, showProject, open)
+                    sessionSection(R.string.yesterday, list.periods[Period.Yesterday].orEmpty(), root, showProject, open)
+                    sessionSection(R.string.previous_week, list.periods[Period.Week].orEmpty(), root, showProject, open)
                     val older = list.periods[Period.Older].orEmpty()
                     if (showOlder || older.size == list.periods.values.sumOf { it.size } + list.needsYou.size) {
-                        sessionSection(R.string.older, older, root, showFolder, open)
+                        sessionSection(R.string.older, older, root, showProject, open)
                     } else if (older.isNotEmpty()) {
                         item(key = "show-older") {
                             Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
@@ -213,20 +214,20 @@ private fun LazyListScope.sessionSection(
     @StringRes title: Int,
     sessions: List<SessionSummary>,
     root: String,
-    showFolder: Boolean,
+    showProject: Boolean,
     onOpen: (SessionSummary) -> Unit,
 ) {
     if (sessions.isEmpty()) return
     item(key = "header:$title") {
         Text(
             stringResource(title),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 6.dp),
         )
     }
     items(sessions, key = { it.id }) { session ->
-        SessionRow(session, folder = if (showFolder) session.folder.ifEmpty { root } else null) { onOpen(session) }
+        SessionRow(session, root, showProject) { onOpen(session) }
     }
 }
 
@@ -237,31 +238,44 @@ private fun FolderChips(folders: List<String>, selected: String?, root: String, 
             FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text(stringResource(R.string.all)) })
         }
         items(folders, key = { it }) { folder ->
-            FilterChip(selected = folder == selected, onClick = { onSelect(folder) }, label = { Text(folder.ifEmpty { root }) })
+            FilterChip(selected = folder == selected, onClick = { onSelect(folder) }, label = { Text(projectName(folder, root)) })
         }
     }
 }
 
+/** A chat: its project's initial, its title, a line on what is happening, and when it last changed. */
 @Composable
-private fun SessionRow(session: SessionSummary, folder: String?, onClick: () -> Unit) {
-    val elsewhere = stringResource(R.string.active_elsewhere)
-    val details = listOfNotNull(folder, session.branch, ago(session.updated), if (session.recent) elsewhere else null)
-    ListItem(
-        headlineContent = { Text(session.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        supportingContent = { Text(details.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        trailingContent = if (session.status == "idle") null else ({ StatusPill(session.status) }),
-        modifier = Modifier.clickable(onClick = onClick),
-    )
-}
-
-@Composable
-fun StatusPill(status: String) {
-    val (label, color) = when (status) {
-        "running" -> stringResource(R.string.status_running) to MaterialTheme.colorScheme.primary
-        "waiting" -> stringResource(R.string.status_waiting) to Color(0xFFE65100)
-        else -> return
+private fun SessionRow(session: SessionSummary, root: String, showProject: Boolean, onClick: () -> Unit) {
+    val project = projectName(session.folder, root)
+    val line = when (session.status) {
+        "running" -> stringResource(R.string.status_running)
+        "waiting" -> stringResource(R.string.status_waiting)
+        else -> listOfNotNull(project.takeIf { showProject }, stringResource(R.string.active_elsewhere).takeIf { session.recent }).joinToString(" · ")
     }
-    Surface(color = color.copy(alpha = 0.15f), shape = RoundedCornerShape(50)) {
-        Text(label, color = color, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        ProjectAvatar(project)
+        Column(Modifier.weight(1f)) {
+            Text(session.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (line.isNotEmpty()) {
+                Text(
+                    line,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (session.status == "waiting") MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(shortTime(session.updated), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            when (session.status) {
+                "running" -> CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 2.dp)
+                "waiting" -> Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.tertiary, CircleShape))
+            }
+        }
     }
 }

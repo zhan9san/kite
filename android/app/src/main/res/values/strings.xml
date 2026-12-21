@@ -27,17 +27,19 @@
     <string name="connecting">Connecting…</string>
     <string name="offline">Offline</string>
     <string name="cant_reach">Can\'t reach %1$s. Make sure the Mac is awake, online and running Kite.</string>
-    <string name="details">Details</string>
+    <string name="close">Close</string>
+    <string name="just_now">Just now</string>
     <string name="hide_details">Hide details</string>
     <string name="retry">Retry</string>
 
     <!-- Sessions -->
     <string name="more">More options</string>
     <string name="refresh">Refresh</string>
-    <string name="new_session">New session</string>
-    <string name="sessions_empty">No sessions under %1$s yet. Start one with New session.</string>
-    <string name="sessions_waiting">Waiting for your Mac…</string>
-    <string name="active_elsewhere">active elsewhere</string>
+    <string name="new_session">New chat</string>
+    <string name="sessions_empty_title">No chats yet</string>
+    <string name="sessions_empty_text">Tap New chat to ask Claude about one of your projects.</string>
+    <string name="sessions_waiting">Connecting to your Mac…</string>
+    <string name="active_elsewhere">in use on your Mac</string>
     <string name="all">All</string>
     <string name="needs_you">Needs you</string>
     <string name="today">Today</string>
@@ -45,10 +47,10 @@
     <string name="previous_week">Previous 7 days</string>
     <string name="older">Older</string>
     <string name="show_older">Show older (%1$d)</string>
-    <string name="status_running">Running</string>
-    <string name="status_waiting">Waiting for you</string>
+    <string name="status_running">Claude is working…</string>
+    <string name="status_waiting">Waiting for your answer</string>
     <string name="warn_title">Open in Kite?</string>
-    <string name="warn_text">This session changed %1$s, so it may still be open in a terminal. Claude Code does not lock sessions; using it in both places can mix up the conversation.</string>
+    <string name="warn_text">This chat changed %1$s, so it may still be open in a terminal on your Mac. Using it in both places at once can mix up the conversation.</string>
     <string name="open_anyway">Open anyway</string>
     <string name="cancel">Cancel</string>
     <string name="switch_mac">Switch Mac</string>
@@ -95,26 +97,76 @@
 
     <!-- New session -->
     <string name="back">Back</string>
-    <string name="new_session_prompt">What should Claude do in %1$s?</string>
-    <string name="this_folder">this folder</string>
-    <string name="start_here">Start here</string>
-    <string name="recent">Recent</string>
-    <string name="all_folders">All folders</string>
+    <string name="new_session_prompt">Ask Claude about %1$s</string>
+    <string name="recent">Recent projects</string>
+    <string name="subfolders">Folders inside</string>
     <string name="loading">Loading…</string>
-    <string name="no_folders">No folders inside. Start the session here.</string>
-    <string name="git" translatable="false">git</string>
+    <string name="no_folders">No folders inside. Ask Claude below to start here.</string>
 
     <!-- Chat -->
     <string name="stop">Stop</string>
     <string name="truncated">Earlier messages are left out on the phone.</string>
-    <string name="working">Working…</string>
+    <string name="working">Claude is working…</string>
     <string name="output">Output</string>
+    <string name="details">Details</string>
+    <string name="details_folder">Folder</string>
+    <string name="details_branch">Branch</string>
+    <string name="details_model">Model</string>
+    <string name="details_mode">Permission mode</string>
+    <string name="browse_folders">Browse folders</string>
+    <string name="tool_command">Ran a command</string>
+    <string name="tool_command_now">Running a command</string>
+    <string name="tool_read">Read %1$s</string>
+    <string name="tool_read_now">Reading %1$s</string>
+    <string name="tool_edit">Edited %1$s</string>
+    <string name="tool_edit_now">Editing %1$s</string>
+    <string name="tool_write">Wrote %1$s</string>
+    <string name="tool_write_now">Writing %1$s</string>
+    <string name="tool_a_file">a file</string>
+    <string name="tool_search">Searched the code</string>
+    <string name="tool_search_now">Searching the code</string>
+    <string name="tool_web">Read a web page</string>
+    <string name="tool_web_now">Reading a web page</string>
+    <string name="tool_web_search">Searched the web</string>
+    <string name="tool_web_search_now">Searching the web</string>
+    <string name="tool_helper">Ran a helper agent</string>
+    <string name="tool_helper_now">Running a helper agent</string>
+    <string name="tool_plan">Updated the plan</string>
+    <string name="tool_plan_now">Updating the plan</string>
+    <string name="tool_question">Asked you a question</string>
+    <string name="tool_question_now">Asking you a question</string>
+    <string name="tool_other">Used %1$s</string>
+    <string name="tool_other_now">Using %1$s</string>
+    <plurals name="count_command">
+        <item quantity="one">ran %d command</item>
+        <item quantity="other">ran %d commands</item>
+    </plurals>
+    <plurals name="count_read">
+        <item quantity="one">read %d file</item>
+        <item quantity="other">read %d files</item>
+    </plurals>
+    <plurals name="count_edit">
+        <item quantity="one">edited %d file</item>
+        <item quantity="other">edited %d files</item>
+    </plurals>
+    <plurals name="count_write">
+        <item quantity="one">wrote %d file</item>
+        <item quantity="other">wrote %d files</item>
+    </plurals>
+    <plurals name="count_search">
+        <item quantity="one">searched once</item>
+        <item quantity="other">searched %d times</item>
+    </plurals>
+    <plurals name="count_web">
+        <item quantity="one">read %d web page</item>
+        <item quantity="other">read %d web pages</item>
+    </plurals>
+    <plurals name="count_other">
+        <item quantity="one">used %d other tool</item>
+        <item quantity="other">used %d other tools</item>
+    </plurals>
     <string name="tool_done">Done</string>
     <string name="tool_failed">Failed</string>
-    <plurals name="tool_steps">
-        <item quantity="one">%d step</item>
-        <item quantity="other">%d steps</item>
-    </plurals>
     <string name="ask_approval_label">Claude needs your approval</string>
     <string name="ask_question_label">Claude has a question</string>
     <string name="ask_allow">Allow %1$s?</string>
@@ -123,6 +175,6 @@
     <string name="skip">Skip</string>
     <string name="submit">Submit</string>
     <string name="other_answer">Other answer</string>
-    <string name="message_hint">Message or /command</string>
+    <string name="message_hint">Message Claude</string>
     <string name="send">Send</string>
 </resources>

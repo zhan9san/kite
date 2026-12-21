@@ -54,16 +54,16 @@ fun Markdown(text: String, modifier: Modifier = Modifier) {
                         },
                     )
                     is Block.Bullet -> Row(Modifier.padding(start = (block.indent * 12).dp)) {
-                        Text(block.marker, modifier = Modifier.padding(end = 6.dp), style = MaterialTheme.typography.bodyMedium)
-                        Text(inline(block.text, codeBackground), style = MaterialTheme.typography.bodyMedium)
+                        Text(block.marker, modifier = Modifier.padding(end = 6.dp), style = MaterialTheme.typography.bodyLarge)
+                        Text(inline(block.text, codeBackground), style = MaterialTheme.typography.bodyLarge)
                     }
                     is Block.Quote -> Text(
                         inline(block.text, codeBackground),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 12.dp),
                     )
-                    is Block.Paragraph -> Text(inline(block.text, codeBackground), style = MaterialTheme.typography.bodyMedium)
+                    is Block.Paragraph -> Text(inline(block.text, codeBackground), style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }

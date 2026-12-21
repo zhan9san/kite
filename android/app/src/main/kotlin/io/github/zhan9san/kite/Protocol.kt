@@ -40,7 +40,12 @@ data class Item(
     val status: String? = null,
     val output: String? = null,
     val level: String? = null,
-)
+    /** Claude's own words for a tool call, such as "Show working tree status"; older daemons leave it out. */
+    val description: String? = null,
+) {
+    /** A tool call without a result yet. */
+    val running get() = kind == "tool" && status != "done" && status != "error"
+}
 
 @Serializable
 data class QuestionOption(val label: String, val description: String = "")
