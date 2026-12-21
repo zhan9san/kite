@@ -44,4 +44,5 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Install Android platform 37
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" > /dev/null
-      - run: ./gradlew --no-configuration-cache :app:testDebugUnitTest :app:assembleDebug
+      # Lint fails the build on errors, such as a call that needs a newer Android than minSdk.
+      - run: ./gradlew --no-configuration-cache :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
