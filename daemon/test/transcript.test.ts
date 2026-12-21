@@ -125,6 +125,14 @@ test("user text is classified", () => {
   assert.deepEqual(classifyUserText("[Request interrupted by user]"), { kind: "notice", text: "Interrupted" });
   assert.equal(classifyUserText("<system-reminder>x</system-reminder>").kind, "skip");
   assert.deepEqual(classifyUserText("  plain  "), { kind: "user", text: "plain" });
+  assert.deepEqual(
+    classifyUserText(
+      "<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n" +
+        '<summary>Background command "Wait for CI" completed (exit code 0)</summary>\n</task-notification>',
+    ),
+    { kind: "notice", text: 'Background command "Wait for CI" completed (exit code 0)' },
+  );
+  assert.equal(classifyUserText("<task-notification><task-id>b1</task-id></task-notification>").kind, "skip");
 });
 
 test("long output keeps its start and end", () => {

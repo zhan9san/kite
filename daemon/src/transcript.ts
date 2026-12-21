@@ -70,10 +70,12 @@ const COMMAND = /<command-name>([\s\S]*?)<\/command-name>/;
 const ARGS = /<command-args>([\s\S]*?)<\/command-args>/;
 const STDOUT = /<local-command-stdout>([\s\S]*?)<\/local-command-stdout>/;
 const STDERR = /<local-command-stderr>([\s\S]*?)<\/local-command-stderr>/;
+const TASK_SUMMARY = /<summary>([\s\S]*?)<\/summary>/;
 
 /**
  * How a user entry from the transcript should appear: your own words, a
- * slash command you typed, a command's output, or nothing (bookkeeping).
+ * slash command you typed, a command's output, a background task's summary,
+ * or nothing (bookkeeping).
  */
 export function classifyUserText(text: string): { kind: "user" | "notice" | "skip"; text: string } {
   const trimmed = text.trim();
@@ -88,6 +90,11 @@ export function classifyUserText(text: string): { kind: "user" | "notice" | "ski
   const out = STDOUT.exec(trimmed) ?? STDERR.exec(trimmed);
   if (out) return out[1]!.trim() ? { kind: "notice", text: clip(out[1]!.trim()) } : { kind: "skip", text: "" };
   if (trimmed.startsWith("[Request interrupted by user")) return { kind: "notice", text: "Interrupted" };
+  // Claude Code tells Claude that a background task finished in a user entry of its own.
+  if (trimmed.startsWith("<task-notification>")) {
+    const summary = TASK_SUMMARY.exec(trimmed)?.[1]?.trim();
+    return summary ? { kind: "notice", text: clip(summary) } : { kind: "skip", text: "" };
+  }
   if (trimmed.startsWith("<system-reminder>") || trimmed.startsWith("Caveat:")) return { kind: "skip", text: "" };
   return { kind: "user", text: trimmed };
 }
