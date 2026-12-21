@@ -5,8 +5,9 @@
 # JVM-and-Android sources, using only JDK sockets and kotlin-stdlib.
 #
 # tailcat-kotlin publishes no artifact yet. Run this only when changing the
-# commit or the patches, then commit vendor/maven. CI runs it on every pull
-# request and fails unless it builds exactly the committed jar.
+# commit or the patches, then commit vendor/maven. CI runs it on every push to
+# main and on pull requests that change vendor/, tools/tailcat/ or the
+# workflows, and fails unless it builds exactly the committed jar.
 #
 # patches/*.patch are applied in order and counted in the version (-p<n>).
 # 0001 makes STUN requests in the format Tailscale's servers answer, without
