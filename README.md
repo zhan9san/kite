@@ -35,6 +35,10 @@ On the phone:
 
 `kite status` shows what the daemon is doing, and `kite logs` follows its log.
 
+To add another Mac, set it up the same way and run `kite pair` there. On the
+phone, tap the Mac's name at the top, then **Add a Mac**. The same menu
+switches between Macs.
+
 To start sessions under another folder, set `root` in
 `~/Library/Application Support/Kite/config.json`, for example
 `{ "root": "~/code" }`, then run `brew services restart kite`.

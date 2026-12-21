@@ -17,13 +17,32 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-
-/** The paired Mac. */
-data class Mac(val address: String, val name: String, val device: String)
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 
 /**
- * The phone's Tailcat key and its paired Mac, in app-private storage that is
- * left out of backups. The key is stored only as [sealer] encrypted it.
+ * A paired computer running the Kite daemon: a Mac today. [id] is the
+ * daemon's host ID, missing for daemons from before it had one. [label] is a
+ * name given on the phone, which wins over the [name] the daemon reports.
+ */
+@Serializable
+data class Host(
+    val address: String,
+    val name: String,
+    val device: String,
+    val id: String? = null,
+    val label: String? = null,
+) {
+    val shownName: String get() = label ?: name
+
+    /** The same computer: the same host ID, or the same address. */
+    fun sameAs(other: Host): Boolean = (id != null && id == other.id) || address == other.address
+}
+
+/**
+ * The phone's Tailcat key and its paired hosts, in app-private storage that
+ * is left out of backups. The key is stored only as [sealer] encrypted it.
+ * One host at a time is current: the app connects only to that one.
  */
 class Store(private val prefs: SharedPreferences, private val sealer: Sealer) {
     constructor(context: Context) : this(context.getSharedPreferences("kite", Context.MODE_PRIVATE), KeystoreSealer())
@@ -31,9 +50,10 @@ class Store(private val prefs: SharedPreferences, private val sealer: Sealer) {
     private var loaded: NodePrivateKey? = null
 
     /**
-     * This phone's identity, created once. The Mac allows only this key. If it
-     * can no longer be decrypted, a new key replaces it and the Mac is
-     * forgotten, since the Mac would refuse the new key.
+     * This phone's identity, created once, and the same for every host. Each
+     * host allows only this key. If it can no longer be decrypted, a new key
+     * replaces it and every host is forgotten, since they would refuse the
+     * new key.
      */
     val key: NodePrivateKey
         @Synchronized get() = loaded ?: load().also { loaded = it }
@@ -44,49 +64,110 @@ class Store(private val prefs: SharedPreferences, private val sealer: Sealer) {
             val raw = try {
                 sealer.open(Base64.getDecoder().decode(sealed))
             } catch (lost: KeyLost) {
-                return save(NodePrivateKey.generate(), forgetMac = true)
+                return save(NodePrivateKey.generate(), forgetHosts = true)
             }
             return NodePrivateKey(raw)
         }
         // Earlier versions kept the key unencrypted.
         val plain = prefs.getString(PLAIN_KEY, null)?.let { NodePrivateKey(Base64.getDecoder().decode(it)) }
-        return save(plain ?: NodePrivateKey.generate(), forgetMac = false)
+        return save(plain ?: NodePrivateKey.generate(), forgetHosts = false)
     }
 
-    private fun save(key: NodePrivateKey, forgetMac: Boolean): NodePrivateKey {
+    private fun save(key: NodePrivateKey, forgetHosts: Boolean): NodePrivateKey {
         val sealed = Base64.getEncoder().encodeToString(sealer.seal(key.rawValue))
         prefs.edit(commit = true) {
             putString(SEALED_KEY, sealed)
             remove(PLAIN_KEY)
-            if (forgetMac) removeMac()
+            if (forgetHosts) removeHosts()
         }
         return key
     }
 
-    var mac: Mac?
-        get() {
-            val address = prefs.getString("mac.address", null) ?: return null
-            return Mac(address, prefs.getString("mac.name", null) ?: "Mac", prefs.getString("mac.device", null).orEmpty())
-        }
-        set(value) = prefs.edit(commit = true) {
-            if (value == null) {
-                removeMac()
-            } else {
-                putString("mac.address", value.address)
-                putString("mac.name", value.name)
-                putString("mac.device", value.device)
+    /** Paired hosts, in the order they were added. */
+    val hosts: List<Host>
+        @Synchronized get() {
+            prefs.getString(HOSTS, null)?.let { saved ->
+                return runCatching { KiteJson.decodeFromString(HOST_LIST, saved) }.getOrDefault(emptyList())
             }
+            // Earlier versions kept a single Mac.
+            val address = prefs.getString(OLD_ADDRESS, null) ?: return emptyList()
+            val old = Host(address, prefs.getString(OLD_NAME, null) ?: "Mac", prefs.getString(OLD_DEVICE, null).orEmpty())
+            write(listOf(old), address)
+            return listOf(old)
         }
 
-    private fun SharedPreferences.Editor.removeMac() {
-        remove("mac.address")
-        remove("mac.name")
-        remove("mac.device")
+    /** The host the app connects to: the one chosen last, or else the first. */
+    val current: Host?
+        @Synchronized get() {
+            val list = hosts
+            val address = prefs.getString(CURRENT, null)
+            return list.firstOrNull { it.address == address } ?: list.firstOrNull()
+        }
+
+    /**
+     * Adds a newly paired host and makes it current. An entry for the same
+     * computer is replaced, keeping its place and the name given on the phone.
+     */
+    @Synchronized
+    fun add(host: Host): Host {
+        val list = hosts
+        val earlier = list.filter { it.sameAs(host) }
+        val added = host.copy(label = host.label ?: earlier.firstNotNullOfOrNull { it.label })
+        val at = list.indexOfFirst { it.sameAs(host) }
+        val rest = list.filterNot { it.sameAs(host) }.toMutableList()
+        rest.add(if (at < 0) rest.size else minOf(at, rest.size), added)
+        write(rest, added.address)
+        return added
+    }
+
+    @Synchronized
+    fun select(address: String) {
+        if (hosts.any { it.address == address }) prefs.edit(commit = true) { putString(CURRENT, address) }
+    }
+
+    /** Applies [change] to the host at [address], if it is still paired. */
+    @Synchronized
+    fun update(address: String, change: (Host) -> Host) {
+        val list = hosts
+        if (list.none { it.address == address }) return
+        write(list.map { if (it.address == address) change(it) else it }, prefs.getString(CURRENT, null))
+    }
+
+    /** A blank [label], or the host's own name, goes back to the name the host reports. */
+    fun rename(address: String, label: String?) = update(address) { host ->
+        host.copy(label = label?.trim()?.take(60)?.takeIf { it.isNotEmpty() && it != host.name })
+    }
+
+    @Synchronized
+    fun remove(address: String) {
+        val list = hosts.filterNot { it.address == address }
+        val current = prefs.getString(CURRENT, null)?.takeIf { it != address }
+        write(list, current ?: list.firstOrNull()?.address)
+    }
+
+    private fun write(list: List<Host>, current: String?) = prefs.edit(commit = true) {
+        removeHosts()
+        if (list.isNotEmpty()) putString(HOSTS, KiteJson.encodeToString(HOST_LIST, list))
+        if (current != null) putString(CURRENT, current)
+    }
+
+    private fun SharedPreferences.Editor.removeHosts() {
+        remove(HOSTS)
+        remove(CURRENT)
+        remove(OLD_ADDRESS)
+        remove(OLD_NAME)
+        remove(OLD_DEVICE)
     }
 
     private companion object {
         const val SEALED_KEY = "key.sealed"
         const val PLAIN_KEY = "key"
+        const val HOSTS = "hosts"
+        const val CURRENT = "hosts.current"
+        const val OLD_ADDRESS = "mac.address"
+        const val OLD_NAME = "mac.name"
+        const val OLD_DEVICE = "mac.device"
+        val HOST_LIST = ListSerializer(Host.serializer())
     }
 }
 

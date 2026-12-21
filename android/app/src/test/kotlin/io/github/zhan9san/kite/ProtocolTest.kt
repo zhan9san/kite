@@ -35,6 +35,14 @@ class ProtocolTest {
     }
 
     @Test
+    fun hostIdIsOptional() {
+        val hello = KiteJson.decodeFromString(Hello.serializer(), """{"mac":"Mac","hostId":"ab12","version":"0.1.1","protocol":1,"root":"~","device":"d1"}""")
+        assertEquals("ab12", hello.hostId)
+        assertNull(KiteJson.decodeFromString(Hello.serializer(), """{"mac":"Mac","version":"0.1.1","root":"~","device":"d1"}""").hostId)
+        assertNull(KiteJson.decodeFromString(PairResult.serializer(), """{"address":"tc1","mac":"Mac","device":"d1"}""").hostId)
+    }
+
+    @Test
     fun stringTreatsJsonNullAsMissing() {
         assertNull(eventBody("""{"text":null}""").string("text"))
         assertEquals("a", eventBody("""{"text":"a"}""").string("text"))

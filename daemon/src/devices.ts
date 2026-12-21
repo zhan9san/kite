@@ -83,6 +83,26 @@ export class Devices {
   }
 }
 
+const HOST_ID = /^[0-9a-f]{32}$/;
+
+/**
+ * This computer's ID, made once and kept in [file]. A phone paired with
+ * several computers tells them apart by it, so pairing again after the
+ * address changed replaces the old entry instead of adding a second one.
+ */
+export function hostId(file: string): string {
+  try {
+    const saved = readFileSync(file, "utf8").trim();
+    if (HOST_ID.test(saved)) return saved;
+  } catch {
+    // Not made yet.
+  }
+  const id = randomBytes(16).toString("hex");
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  writeFileSync(file, id + "\n", { mode: 0o600 });
+  return id;
+}
+
 const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 
 /** A one-time pairing code, valid for a few minutes. */

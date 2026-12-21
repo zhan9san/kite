@@ -262,7 +262,7 @@ connection. `kite pipe` copies the stream to the daemon's local socket,
 
 | Method | What it does |
 | --- | --- |
-| `hello` | The Mac's name, versions and root folder |
+| `hello` | The Mac's name and host ID, versions and root folder |
 | `ping` | Checks that the connection is alive |
 | `sessions` | Sessions under the root, newest first, with their status |
 | `folders` | Subfolders of a folder under the root, and recent folders |
@@ -320,7 +320,7 @@ tailcat serve --key=kite --allow=<paired phone keys> exec -- kite pipe
 2. The app creates its own Tailcat client key, connects to that address and
    sends the code.
 3. The daemon reads the phone's key from `$TAILCAT_PEER_KEY`, records the
-   device, and replies with the main server's address.
+   device, and replies with the main server's address and its host ID.
 4. The daemon restarts the main server with the new key in `--allow`. The
    phone reconnects there from then on.
 
@@ -329,6 +329,31 @@ The phone's private key is encrypted with a key held in the Android Keystore.
 `kite devices` lists phones. `kite devices revoke` removes one, for example a
 lost phone: the daemon drops its connections and restarts the main server
 without its key.
+
+### Several Macs
+
+One phone can pair with several Macs. It uses the same key for each, and each
+Mac's `--allow` list holds that key, so pairing another Mac is the same
+`kite pair` and scan.
+
+- The app connects to one Mac at a time, the current one. The Mac's name in
+  the session list's title switches to another Mac or adds one; switching
+  closes the connection to the old Mac and goes to the new one's sessions.
+- Each Mac has a host ID, a random value made once and kept in `host-id`. A
+  phone pairing again with a Mac it already has, for example after the Mac's
+  address changed, replaces that entry instead of adding a second one. It
+  matches an entry by host ID, or else by address, so older daemons that send
+  no host ID still match while their address stays the same.
+- A Mac can be given a name on the phone, which replaces the name the Mac
+  reports. Two Macs with the same name, such as "MacBook-Pro", are easy to
+  tell apart that way.
+- Removing a Mac on the phone only forgets it there. The Mac still accepts the
+  phone until `kite devices revoke` runs on it.
+- A lost or stolen phone has to be revoked on every Mac it was paired with.
+- From milestone 3, a push says which Mac sent it, so opening it switches to
+  that Mac.
+- The protocol and the app's code call a Mac a host, so a daemon on another
+  system would need no protocol change.
 
 ### Encryption and relays
 
@@ -382,7 +407,8 @@ Kotlin with Jetpack Compose.
   has no published artifact yet. Its JVM jar, built from a pinned commit with
   a fix for direct paths, is committed under `android/vendor/maven`, as
   Happy's Android app does.
-- **Connection:** one Tailcat stream to the Mac while the app is on screen,
+- **Connection:** one Tailcat stream to the current Mac while the app is on
+  screen,
   kept for 30 seconds after it leaves. The app pings every 20 seconds and
   reconnects with backoff; the daemon drops a phone it has not heard from in
   70 seconds, since a phone that loses its network sends no goodbye.
@@ -415,7 +441,8 @@ through Homebrew's `opt` links, so they survive upgrades.
 
 - **Settings:** `~/Library/Application Support/Kite/config.json`, with `root`
   (default `~/src/github`), `idleMinutes` (default 15) and an optional
-  `model`. Paired phones are in `devices.json` next to it.
+  `model`. Paired phones are in `devices.json` next to it, and the host ID in
+  `host-id`.
 - **Logs:** `~/Library/Logs/Kite`: `kite.log`, and `approvals.log` with every
   answer given from a phone.
 - **Tailcat key:** the main server uses a saved key named `kite`, created on
@@ -434,7 +461,8 @@ through Homebrew's `opt` links, so they survive upgrades.
    message, dialogs, elicitations, images, tasks and the context meter.
 3. **Notifications:** Firebase push for asks and finished turns, after
    Spike C.
-4. **Polish:** `@` file mentions, a richer diff view, several Macs.
+4. **Polish:** `@` file mentions and a richer diff view. Several Macs came
+   early, after milestone 1.
 
 ## Open questions
 

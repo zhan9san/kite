@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { Devices, isNodeKey, PairingCode, pairingLink } from "../src/devices.ts";
+import { Devices, hostId, isNodeKey, PairingCode, pairingLink } from "../src/devices.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "kite-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -29,6 +29,18 @@ test("phones are added, renamed, persisted and revoked", () => {
   assert.equal(reloaded.revoke("nobody"), undefined);
   assert.deepEqual(new Devices(file).all(), []);
   assert.throws(() => devices.add("Bad", "nodekey:123"));
+});
+
+test("the host ID is made once and kept", () => {
+  const file = join(scratch, "state", "host-id");
+  const id = hostId(file);
+  assert.match(id, /^[0-9a-f]{32}$/);
+  assert.equal((statSync(file).mode & 0o777).toString(8), "600");
+  assert.equal(hostId(file), id);
+  writeFileSync(file, "not an id\n");
+  const replaced = hostId(file);
+  assert.notEqual(replaced, id);
+  assert.equal(hostId(file), replaced);
 });
 
 test("node keys are checked", () => {

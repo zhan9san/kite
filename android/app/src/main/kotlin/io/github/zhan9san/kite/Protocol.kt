@@ -102,11 +102,19 @@ data class Folder(val name: String, val path: String, val git: Boolean = false)
 @Serializable
 data class FolderList(val path: String, val dirs: List<Folder>, val recent: List<String> = emptyList())
 
+/** [mac] is the computer's name. Older daemons send no [hostId]. */
 @Serializable
-data class Hello(val mac: String, val version: String, val protocol: Int = 1, val root: String, val device: String)
+data class Hello(
+    val mac: String,
+    val hostId: String? = null,
+    val version: String,
+    val protocol: Int = 1,
+    val root: String,
+    val device: String,
+)
 
 @Serializable
-data class PairResult(val address: String, val mac: String, val device: String)
+data class PairResult(val address: String, val mac: String, val hostId: String? = null, val device: String)
 
 @Serializable
 data class NewResult(val session: String)

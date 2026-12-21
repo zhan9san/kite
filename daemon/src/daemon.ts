@@ -6,7 +6,7 @@ import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getSessionMessages, listSessions, type Options, query } from "@anthropic-ai/claude-agent-sdk";
 import { type ClaudeInfo, findClaude } from "./claude.ts";
-import { type Device, Devices, isNodeKey, PairingCode, pairingLink } from "./devices.ts";
+import { type Device, Devices, hostId, isNodeKey, PairingCode, pairingLink } from "./devices.ts";
 import { loginShellEnv, which } from "./env.ts";
 import { Log } from "./log.ts";
 import { Manager } from "./manager.ts";
@@ -62,6 +62,8 @@ export class Daemon {
   readonly approvals: Log;
   readonly config: Config;
   readonly devices: Devices;
+  /** Tells this computer apart from others paired with the same phone. */
+  readonly hostId: string;
   env: Record<string, string> = {};
   claude: ClaudeInfo | undefined;
   tailcat: string | undefined;
@@ -79,6 +81,7 @@ export class Daemon {
     this.approvals = new Log(paths.approvals, false);
     this.config = readConfig(paths.config);
     this.devices = new Devices(paths.devices);
+    this.hostId = hostId(paths.hostId);
   }
 
   async start(): Promise<void> {
@@ -271,7 +274,7 @@ export class Daemon {
     try {
       await this.main!.restart(this.devices.keys());
       const address = await this.main!.waitForAddress();
-      reply({ ok: true, result: { address, mac: hostname().replace(/\.local$/, ""), device: device.id } });
+      reply({ ok: true, result: { address, mac: hostname().replace(/\.local$/, ""), hostId: this.hostId, device: device.id } });
     } catch (error) {
       reply({ ok: false, error: error instanceof Error ? error.message : String(error) });
     }
@@ -440,6 +443,7 @@ export class PhoneLink {
       case "hello":
         return {
           mac: hostname().replace(/\.local$/, ""),
+          hostId: this.daemon.hostId,
           version: VERSION,
           protocol: PROTOCOL_VERSION,
           root: tilde(this.daemon.config.root),

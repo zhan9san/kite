@@ -13,7 +13,8 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class StoreTest {
-    private val mac = Mac("tc1mac", "Jack's Mac", "d1")
+    private val mac = Host("tc1mac", "Jack's Mac", "d1", "id1")
+    private val other = Host("tc1other", "Linux box", "d2", "id2")
 
     @Test
     fun newKeyIsStoredOnlyEncrypted() {
@@ -31,39 +32,41 @@ class StoreTest {
         val prefs = MapPrefs()
         val old = NodePrivateKey.generate()
         prefs.values["key"] = Base64.getEncoder().encodeToString(old.rawValue)
-        Store(prefs, FakeSealer()).mac = mac
+        Store(prefs, FakeSealer()).add(mac)
         val sealer = FakeSealer()
         val store = Store(prefs, sealer)
         assertArrayEquals(old.rawValue, store.key.rawValue)
         assertNull(prefs.getString("key", null))
         assertNotNull(prefs.getString("key.sealed", null))
-        assertEquals(mac, store.mac)
+        assertEquals(listOf(mac), store.hosts)
         assertArrayEquals(old.rawValue, Store(prefs, sealer).key.rawValue)
     }
 
     @Test
-    fun lostKeyIsReplacedAndTheMacForgotten() {
+    fun lostKeyIsReplacedAndEveryHostForgotten() {
         val prefs = MapPrefs()
         val sealer = FakeSealer()
         val first = Store(prefs, sealer)
         val old = first.key
-        first.mac = mac
+        first.add(mac)
+        first.add(other)
         sealer.lost = true
         val store = Store(prefs, sealer)
         val replaced = store.key
         assertFalse(old.rawValue.contentEquals(replaced.rawValue))
-        assertNull(store.mac)
+        assertEquals(emptyList<Host>(), store.hosts)
+        assertNull(store.current)
         sealer.lost = false
         assertArrayEquals(replaced.rawValue, Store(prefs, sealer).key.rawValue)
     }
 
     @Test
-    fun otherFailuresKeepTheKeyAndTheMac() {
+    fun otherFailuresKeepTheKeyAndTheHosts() {
         val prefs = MapPrefs()
         val sealer = FakeSealer()
         val first = Store(prefs, sealer)
         val old = first.key
-        first.mac = mac
+        first.add(mac)
         val before = prefs.values.toMap()
         sealer.failure = IllegalStateException("Keystore busy")
         assertThrows(IllegalStateException::class.java) { Store(prefs, sealer).key }
@@ -71,7 +74,92 @@ class StoreTest {
         sealer.failure = null
         val store = Store(prefs, sealer)
         assertArrayEquals(old.rawValue, store.key.rawValue)
-        assertEquals(mac, store.mac)
+        assertEquals(listOf(mac), store.hosts)
+    }
+
+    @Test
+    fun theSingleMacOfEarlierVersionsBecomesTheFirstHost() {
+        val prefs = MapPrefs()
+        prefs.values += mapOf("mac.address" to "tc1old", "mac.name" to "Old Mac", "mac.device" to "d0")
+        val store = Store(prefs, FakeSealer())
+        val old = Host("tc1old", "Old Mac", "d0")
+        assertEquals(listOf(old), store.hosts)
+        assertEquals(old, store.current)
+        assertNull(prefs.getString("mac.address", null))
+        assertEquals(listOf(old), Store(prefs, FakeSealer()).hosts)
+    }
+
+    @Test
+    fun addingMakesTheHostCurrentAndSelectingSwitches() {
+        val prefs = MapPrefs()
+        val store = Store(prefs, FakeSealer())
+        assertNull(store.current)
+        store.add(mac)
+        store.add(other)
+        assertEquals(listOf(mac, other), store.hosts)
+        assertEquals(other, store.current)
+        store.select(mac.address)
+        assertEquals(mac, Store(prefs, FakeSealer()).current)
+        store.select("tc1unknown")
+        assertEquals(mac, store.current)
+    }
+
+    @Test
+    fun pairingTheSameComputerAgainReplacesItsEntry() {
+        val store = Store(MapPrefs(), FakeSealer())
+        store.add(mac)
+        store.add(other)
+        store.rename(mac.address, "Desk")
+        // A new address, after the Mac's Tailcat key was lost: matched by its host ID.
+        val moved = mac.copy(address = "tc1moved", device = "d3")
+        assertEquals("Desk", store.add(moved).label)
+        assertEquals(listOf(moved.copy(label = "Desk"), other), store.hosts)
+        assertEquals("tc1moved", store.current?.address)
+        // A new host ID with the same address, after Kite's settings were lost: matched by address.
+        val reset = other.copy(id = "id9")
+        store.add(reset)
+        assertEquals(listOf(moved.copy(label = "Desk"), reset), store.hosts)
+        // An older daemon sends no host ID.
+        val older = Host("tc1older", "Older Mac", "d4")
+        store.add(older)
+        store.add(older.copy(name = "Older Mac 2"))
+        assertEquals(3, store.hosts.size)
+        assertEquals("Older Mac 2", store.hosts.last().name)
+    }
+
+    @Test
+    fun renamingAndUpdating() {
+        val store = Store(MapPrefs(), FakeSealer())
+        store.add(mac)
+        store.rename(mac.address, "  Desk  ")
+        assertEquals("Desk", store.current?.shownName)
+        store.update(mac.address) { it.copy(name = "Jack's MacBook") }
+        assertEquals("Desk", store.current?.shownName)
+        assertEquals("Jack's MacBook", store.current?.name)
+        store.rename(mac.address, " ")
+        assertEquals("Jack's MacBook", store.current?.shownName)
+        store.rename(mac.address, "Jack's MacBook")
+        assertNull(store.current?.label)
+        store.update("tc1unknown") { it.copy(name = "nobody") }
+        assertEquals(1, store.hosts.size)
+    }
+
+    @Test
+    fun removingTheCurrentHostSelectsAnother() {
+        val prefs = MapPrefs()
+        val store = Store(prefs, FakeSealer())
+        store.add(mac)
+        store.add(other)
+        store.remove(mac.address)
+        assertEquals(other, store.current)
+        store.add(mac)
+        store.select(other.address)
+        store.remove(other.address)
+        assertEquals(mac, store.current)
+        store.remove(mac.address)
+        assertEquals(emptyList<Host>(), store.hosts)
+        assertNull(store.current)
+        assertEquals(emptyList<Host>(), Store(prefs, FakeSealer()).hosts)
     }
 
     @Test

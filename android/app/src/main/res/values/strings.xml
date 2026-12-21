@@ -35,11 +35,17 @@
     <string name="warn_text">This session changed %1$s, so it may still be open in a terminal. Claude Code does not lock sessions; using it in both places can mix up the conversation.</string>
     <string name="open_anyway">Open anyway</string>
     <string name="cancel">Cancel</string>
-    <string name="unpair_menu">Unpair this Mac</string>
-    <string name="unpair_title">Unpair this Mac?</string>
-    <string name="unpair_text">The phone forgets the Mac. To remove the phone on the Mac too, run kite devices revoke there.</string>
-    <string name="unpair">Unpair</string>
-    <string name="key_lost">This phone\'s key could no longer be decrypted, so it has a new one. Pair again, and on your Mac remove the old entry with kite devices revoke.</string>
+    <string name="switch_mac">Switch Mac</string>
+    <string name="add_mac">Add a Mac</string>
+    <string name="rename_menu">Rename this Mac</string>
+    <string name="rename_title">Rename this Mac</string>
+    <string name="rename_hint">Leave empty to use its own name, %1$s.</string>
+    <string name="save">Save</string>
+    <string name="remove_menu">Remove this Mac</string>
+    <string name="remove_title">Remove %1$s?</string>
+    <string name="remove_text">The phone forgets this Mac. To remove the phone on the Mac too, run kite devices revoke there.</string>
+    <string name="remove">Remove</string>
+    <string name="key_lost">This phone\'s key could no longer be decrypted, so it has a new one. Pair each Mac again, and on each remove the old entry with kite devices revoke.</string>
     <string name="key_unavailable">Could not read this phone\'s key: %1$s</string>
 
     <!-- New session -->
