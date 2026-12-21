@@ -8,8 +8,9 @@ Mac's `--allow` list holds that key, so pairing another Mac is the same
 `kite pair` and scan.
 
 - The app connects to one Mac at a time, the current one. The Mac's name in
-  the session list's title switches to another Mac or adds one; switching
-  closes the connection to the old Mac and goes to the new one's sessions.
+  the session list's title switches to another Mac; the Macs screen, from
+  there or the menu, also adds, renames and removes them. Switching closes
+  the connection to the old Mac and goes to the new one's sessions.
 - Each Mac has a host ID, a random value made once and kept in `host-id`. A
   phone pairing again with a Mac it already has, for example after the Mac's
   address changed, replaces that entry instead of adding a second one. It

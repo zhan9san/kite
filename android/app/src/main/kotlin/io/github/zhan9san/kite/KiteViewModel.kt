@@ -21,6 +21,8 @@ sealed interface Screen {
     data object Sessions : Screen
     data class NewSession(val path: String) : Screen
     data class Chat(val id: String) : Screen
+    data object Macs : Screen
+    data object About : Screen
 }
 
 sealed interface PairingState {
@@ -35,6 +37,14 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
     val connection: StateFlow<Link.State> = link.state
     private val updater = (app as KiteApplication).updater
     val update: StateFlow<UpdateState> = updater.state
+
+    /** This app's version, and the current host's once it has said hello. */
+    val appVersion: String = updater.version
+    val hostVersion = MutableStateFlow<String?>(null)
+    val updateCheck = MutableStateFlow<UpdateCheck>(UpdateCheck.Idle)
+
+    /** Debug builds never install updates. */
+    val canUpdate: Boolean = updater.enabled
 
     /** Every paired host, and the current one: the app talks only to that one. */
     val hosts = MutableStateFlow(store.hosts)
@@ -118,6 +128,7 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
     private fun reset() {
         link.stop()
         problem.value = null
+        hostVersion.value = null
         hosts.value = store.hosts
         host.value = store.current
         sessions.value = emptyList()
@@ -155,6 +166,8 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
                 viewModelScope.launch { reopen(to.id, null) }
             }
             Screen.Pair -> if (pairing.value is PairingState.Failed) pairing.value = PairingState.Idle
+            Screen.About -> updateCheck.value = UpdateCheck.Idle
+            Screen.Macs -> Unit
         }
     }
 
@@ -172,6 +185,7 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
         if (host.value?.address != address) return
         if (hello != null) {
             root.value = hello.root
+            hostVersion.value = hello.version
             updater.check(hello.version)
             val reported: (Host) -> Host = { it.copy(name = hello.mac, id = hello.hostId ?: it.id) }
             val shown = host.value
@@ -185,7 +199,7 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
             Screen.Sessions -> refreshSessions()
             is Screen.NewSession -> loadFolders(current.path)
             is Screen.Chat -> reopen(current.id, chat.value?.seq)
-            Screen.Pair -> Unit
+            Screen.Pair, Screen.Macs, Screen.About -> Unit
         }
     }
 
@@ -356,6 +370,19 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun dismissUpdate(version: String) = updater.dismiss(version)
+
+    /** Asks GitHub for the newest release, only when the About screen's button is tapped. */
+    fun checkForUpdates() {
+        if (updateCheck.value == UpdateCheck.Checking) return
+        updateCheck.value = UpdateCheck.Checking
+        viewModelScope.launch {
+            updateCheck.value = try {
+                checkResult(appVersion, hostVersion.value, updater.latestRelease())
+            } catch (error: Exception) {
+                UpdateCheck.Failed(error.message ?: error.javaClass.simpleName)
+            }
+        }
+    }
 
     /** The screen opened Android's install confirmation. */
     fun confirmingUpdate() = updater.confirming()

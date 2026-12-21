@@ -55,6 +55,37 @@ fun compareVersions(a: String, b: String): Int? {
     return x.zip(y).map { (p, q) -> p.compareTo(q) }.firstOrNull { it != 0 } ?: 0
 }
 
+/** What tapping Check for updates found. See docs/updates.md. */
+sealed interface UpdateCheck {
+    data object Idle : UpdateCheck
+
+    data object Checking : UpdateCheck
+
+    data object UpToDate : UpdateCheck
+
+    /** The Mac runs [version], newer than this app: install it. */
+    data class Install(val version: String) : UpdateCheck
+
+    /** [version] is released but the Mac does not run it yet: upgrade the Mac first. */
+    data class UpgradeMac(val version: String) : UpdateCheck
+
+    data class Failed(val message: String) : UpdateCheck
+}
+
+/** The result of a manual check: the app follows the Mac, so a newer release waits for the Mac's upgrade. */
+fun checkResult(app: String, mac: String?, latest: String): UpdateCheck = when {
+    mac != null && (compareVersions(mac, app) ?: 0) > 0 -> UpdateCheck.Install(mac)
+    (compareVersions(latest, app) ?: 0) > 0 -> UpdateCheck.UpgradeMac(latest)
+    else -> UpdateCheck.UpToDate
+}
+
+/** The version in the address GitHub's latest-release page redirects to, …/releases/tag/v<version>. */
+fun releaseVersion(location: String): String {
+    val version = location.substringAfterLast("/tag/v", "")
+    if (compareVersions(version, version) == null) throw IOException("GitHub sent no release version")
+    return version
+}
+
 /** What to show when a Mac at version [mac] connects to an app at [app]. A [dismissed] version shows nothing. */
 fun updateFor(app: String, mac: String, dismissed: String?): UpdateState {
     val order = compareVersions(mac, app) ?: return UpdateState.None
@@ -78,8 +109,8 @@ class Updater(private val app: Application) {
     val state: StateFlow<UpdateState> = _state
 
     /** Debug builds are a separate app, which kite.apk would install next to instead of updating. */
-    private val enabled = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0
-    private val version = app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty()
+    val enabled = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0
+    val version: String = app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty()
     private var target: String? = null
 
     /** A Mac reported its version. */
@@ -116,6 +147,26 @@ class Updater(private val app: Application) {
             }
         }
         return true
+    }
+
+    /**
+     * The newest release on GitHub. Only Check for updates calls this. It
+     * reads where the latest-release page redirects to, since GitHub's API
+     * allows few requests per address and phones often share one.
+     */
+    suspend fun latestRelease(): String = withContext(Dispatchers.IO) {
+        val connection = URL(LATEST_RELEASE).openConnection() as HttpURLConnection
+        connection.instanceFollowRedirects = false
+        connection.requestMethod = "HEAD"
+        connection.connectTimeout = 15_000
+        connection.readTimeout = 15_000
+        try {
+            val location = connection.getHeaderField("Location")
+            if (connection.responseCode !in 300..399 || location == null) throw IOException("GitHub answered HTTP ${connection.responseCode}")
+            releaseVersion(location)
+        } finally {
+            connection.disconnect()
+        }
     }
 
     /** The screen opened Android's confirmation. */
@@ -190,6 +241,7 @@ class Updater(private val app: Application) {
 
     private companion object {
         const val DISMISSED = "update.dismissed"
+        const val LATEST_RELEASE = "https://github.com/zhan9san/kite/releases/latest"
     }
 }
 

@@ -61,8 +61,6 @@ fun SessionsScreen(model: KiteViewModel) {
     val problem by model.problem.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf(false) }
     var switcher by remember { mutableStateOf(false) }
-    var renaming by remember { mutableStateOf<Host?>(null) }
-    var removing by remember { mutableStateOf<Host?>(null) }
     var warn by remember { mutableStateOf<SessionSummary?>(null) }
 
     Scaffold(
@@ -90,7 +88,7 @@ fun SessionsScreen(model: KiteViewModel) {
                             for (each in hosts) {
                                 DropdownMenuItem(
                                     text = { Text(each.shownName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                    trailingIcon = if (each.address == host?.address) ({ Text("✓") }) else null,
+                                    trailingIcon = if (each.address == host?.address) ({ Icon(painterResource(R.drawable.ic_check), stringResource(R.string.current)) }) else null,
                                     onClick = {
                                         switcher = false
                                         model.switchHost(each.address)
@@ -98,9 +96,9 @@ fun SessionsScreen(model: KiteViewModel) {
                                 )
                             }
                             HorizontalDivider()
-                            DropdownMenuItem(text = { Text(stringResource(R.string.add_mac)) }, onClick = {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.manage_macs)) }, onClick = {
                                 switcher = false
-                                model.addHost()
+                                model.navigate(Screen.Macs)
                             })
                         }
                     }
@@ -113,13 +111,13 @@ fun SessionsScreen(model: KiteViewModel) {
                                 menu = false
                                 model.refreshSessions()
                             })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.rename_menu)) }, onClick = {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.macs)) }, onClick = {
                                 menu = false
-                                renaming = host
+                                model.navigate(Screen.Macs)
                             })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.remove_menu)) }, onClick = {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.about)) }, onClick = {
                                 menu = false
-                                removing = host
+                                model.navigate(Screen.About)
                             })
                         }
                     }
@@ -180,44 +178,6 @@ fun SessionsScreen(model: KiteViewModel) {
                 }) { Text(stringResource(R.string.open_anyway)) }
             },
             dismissButton = { TextButton(onClick = { warn = null }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
-
-    renaming?.let { target ->
-        var name by remember(target.address) { mutableStateOf(target.shownName) }
-        AlertDialog(
-            onDismissRequest = { renaming = null },
-            title = { Text(stringResource(R.string.rename_title)) },
-            text = {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    singleLine = true,
-                    supportingText = { Text(stringResource(R.string.rename_hint, target.name)) },
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    renaming = null
-                    model.renameHost(target.address, name)
-                }) { Text(stringResource(R.string.save)) }
-            },
-            dismissButton = { TextButton(onClick = { renaming = null }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
-
-    removing?.let { target ->
-        AlertDialog(
-            onDismissRequest = { removing = null },
-            title = { Text(stringResource(R.string.remove_title, target.shownName)) },
-            text = { Text(stringResource(R.string.remove_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    removing = null
-                    model.removeHost(target.address)
-                }) { Text(stringResource(R.string.remove)) }
-            },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
