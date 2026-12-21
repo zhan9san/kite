@@ -40,6 +40,8 @@ export class Manager {
   private readonly deps: ManagerDeps;
   /** When Kite last touched each session, to tell its own changes from the terminal's. */
   private readonly touched = new Map<string, number>();
+  /** Each session's git branch from the last list, for open sessions' summaries. */
+  private readonly branches = new Map<string, string>();
   private realRoot: string | undefined;
   private readonly loading = new Map<string, Promise<Session>>();
   private timer: NodeJS.Timeout | undefined;
@@ -80,6 +82,7 @@ export class Manager {
     const byId = new Map<string, SessionSummary>();
     for (const info of infos) {
       if (!info.cwd || !isInside(root, info.cwd)) continue;
+      if (info.gitBranch) this.branches.set(info.sessionId, info.gitBranch);
       byId.set(info.sessionId, this.summaryOf(info, root));
     }
     for (const session of this.sessions.values()) {
@@ -247,6 +250,7 @@ export class Manager {
       cwd: session.cwd,
       folder: relative(root, session.cwd),
       updated: session.lastActivity,
+      branch: this.branches.get(session.id),
       status: session.status,
       recent: false,
     };

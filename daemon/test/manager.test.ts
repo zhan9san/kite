@@ -103,7 +103,7 @@ test("two opens at once share one session, and history loads once", async () => 
     query: () => {
       throw new Error("not used");
     },
-    listSessions: async () => [{ sessionId: "s", summary: "S", lastModified: now, cwd: join(root, "kite") }],
+    listSessions: async () => [{ sessionId: "s", summary: "S", lastModified: now, cwd: join(root, "kite"), gitBranch: "main" }],
     history: async () => {
       loads += 1;
       return [{ type: "user" as const, uuid: "u", session_id: "s", parent_tool_use_id: null, parent_agent_id: null, message: { content: "hi" } }];
@@ -114,10 +114,12 @@ test("two opens at once share one session, and history loads once", async () => 
     changed: () => {},
     busy: () => {},
   });
+  await m.list();
   const [a, b] = await Promise.all([m.open("s", () => {}), m.open("s", () => {})]);
   assert.equal(m.sessions.size, 1);
   assert.equal(loads, 1);
   assert.equal(m.sessions.get("s")!.subscribers.size, 2);
   assert.deepEqual(a.snapshot?.items, [{ kind: "user", id: "u", text: "hi" }]);
   assert.deepEqual(b.snapshot?.items, a.snapshot?.items);
+  assert.equal(a.snapshot?.session.branch, "main");
 });

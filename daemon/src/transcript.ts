@@ -135,8 +135,12 @@ export class Transcript {
       if (entry.parent_tool_use_id) continue;
       const message = entry.message as Json | undefined;
       if (!message) continue;
-      if (entry.type === "assistant") this.assistantBlocks(entry.uuid, message.content);
-      else if (entry.type === "user") this.userContent(entry.uuid, message.content, false);
+      if (entry.type === "assistant") {
+        // The model that wrote the latest reply; error replies are marked "<synthetic>".
+        const model = str(message.model);
+        if (model && !model.startsWith("<")) this.model = model;
+        this.assistantBlocks(entry.uuid, message.content);
+      } else if (entry.type === "user") this.userContent(entry.uuid, message.content, false);
     }
     this.draft = null;
   }
@@ -221,6 +225,7 @@ export class Transcript {
       } else if (block.type === "tool_use") {
         const name = str(block.name) ?? "tool";
         const input = (block.input as Json | undefined) ?? {};
+        const description = str(input.description)?.trim();
         events.push(
           this.put({
             kind: "tool",
@@ -228,6 +233,7 @@ export class Transcript {
             name,
             title: toolTitle(name, input),
             detail: toolDetail(name, input),
+            ...(description ? { description: firstLine(description) } : {}),
             status: "running",
           }),
         );
