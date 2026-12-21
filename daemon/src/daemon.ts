@@ -21,7 +21,7 @@ import { VERSION } from "./version.ts";
 const CLI = stablePath(fileURLToPath(new URL(`./cli${extname(import.meta.filename)}`, import.meta.url)));
 
 export interface Config {
-  /** The folder the phone can start sessions under. */
+  /** The folder the phone can start sessions under: the home folder unless config.json sets another. */
   root: string;
   /** Minutes without activity before a session's Claude Code is closed. */
   idleMinutes: number;
@@ -37,7 +37,7 @@ export function readConfig(file: string): Config {
     // No config: defaults.
   }
   return {
-    root: untilde(raw.root ?? "~/src/github"),
+    root: untilde(raw.root ?? "~"),
     idleMinutes: raw.idleMinutes ?? 15,
     model: process.env.KITE_MODEL || raw.model,
   };
@@ -134,9 +134,9 @@ export class Daemon {
       changed: (summary) => this.broadcast(summary),
       busy: (running) => this.awake.set(running > 0),
     });
-    await this.manager.root().catch(() => {
-      throw new Error(`the root folder ${tilde(this.config.root)} does not exist; set "root" in ${tilde(this.paths.config)}`);
-    });
+    // A missing root only stops sessions; the daemon stays up so `kite status` and the phone can say why.
+    const problem = this.rootProblem();
+    if (problem) this.log.error(problem);
     this.manager.start();
     if (!this.tailcat) {
       this.log.error("tailcat was not found on your login shell's PATH; install it with: brew install tailcat");
@@ -188,10 +188,17 @@ export class Daemon {
     return options;
   }
 
+  /** Why the phone can't start sessions under the root, or undefined when it can. */
+  rootProblem(): string | undefined {
+    if (existsSync(this.config.root)) return undefined;
+    return `the root folder ${tilde(this.config.root)} does not exist; create it, or set "root" in ${tilde(this.paths.config)} and run kite restart`;
+  }
+
   status(): Record<string, unknown> {
     return {
       version: VERSION,
       root: tilde(this.config.root),
+      rootProblem: this.rootProblem() ?? null,
       claude: this.claude?.path ? tilde(this.claude.path) : null,
       claudeVersion: this.claude?.version ?? null,
       sdkVersion: this.claude?.sdkVersion ?? null,

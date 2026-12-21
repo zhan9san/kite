@@ -30,8 +30,8 @@ On the phone:
 2. Open Kite, tap **Scan QR code** and scan the code from `kite pair`.
    Scanning needs Google Play services; without it, paste the link that
    `kite pair` prints.
-3. Tap **New chat**, pick a project under `~/src/github` and say what Claude
-   should do. Approve its tool calls on the phone.
+3. Tap **New chat**, pick a project folder and say what Claude should do.
+   Approve its tool calls on the phone.
 
 `kite status` shows what the daemon is doing, and `kite logs` follows its log.
 
@@ -40,9 +40,9 @@ phone, tap the Mac's name at the top, then **Manage Macs** and **Add a Mac**.
 The Mac's name switches between Macs, and **Manage Macs** also renames or
 removes them.
 
-To start sessions under another folder, set `root` in
-`~/Library/Application Support/Kite/config.json`, for example
-`{ "root": "~/code" }`, then run `kite restart`.
+The phone can start sessions in any folder in your home folder. To keep it to
+one folder, set `root` in `~/Library/Application Support/Kite/config.json`,
+for example `{ "root": "~/code" }`, then run `kite restart`.
 
 ## Updating
 

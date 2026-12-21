@@ -153,6 +153,7 @@ function printStatus(s: Record<string, any>): void {
     `Sessions:    ${s.sessions.length ? s.sessions.map((x: any) => `${x.id.slice(0, 8)} ${x.status}${x.open ? "" : " (closed)"}`).join(", ") : "none open"}`,
     `Log:         ${s.log}`,
   ];
+  if (s.rootProblem) lines.push(`Warning:     ${s.rootProblem}`);
   if (s.warning) lines.push(`Warning:     ${s.warning}`);
   console.log(lines.join("\n"));
 }
