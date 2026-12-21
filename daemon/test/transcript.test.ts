@@ -34,6 +34,7 @@ test("a live turn streams a draft, then a tool card, its result and the final te
     name: "Bash",
     title: "Bash: npm test",
     detail: "npm test",
+    description: "Run tests",
     status: "running",
   });
 
@@ -93,7 +94,8 @@ test("history shows prompts, slash commands and tool results", () => {
     { type: "user", uuid: "1", parent_tool_use_id: null, message: { content: "Fix the build" } },
     { type: "assistant", uuid: "2", parent_tool_use_id: null, message: { content: [{ type: "tool_use", id: "t", name: "Bash", input: { command: "make" } }] } },
     { type: "user", uuid: "3", parent_tool_use_id: null, message: { content: [{ type: "tool_result", tool_use_id: "t", content: "built" }] } },
-    { type: "assistant", uuid: "4", parent_tool_use_id: null, message: { content: [{ type: "text", text: "Fixed." }] } },
+    { type: "assistant", uuid: "4", parent_tool_use_id: null, message: { model: "claude-opus-5-5", content: [{ type: "text", text: "Fixed." }] } },
+    { type: "assistant", uuid: "4b", parent_tool_use_id: null, message: { model: "<synthetic>", content: [] } },
     { type: "user", uuid: "5", parent_tool_use_id: null, message: { content: "<local-command-caveat>Caveat</local-command-caveat>" } },
     {
       type: "user",
@@ -115,6 +117,24 @@ test("history shows prompts, slash commands and tool results", () => {
   const tool = t.get("t");
   assert.ok(tool?.kind === "tool");
   assert.equal(tool.status, "done");
+  assert.equal(tool.description, undefined);
+  assert.equal(t.model, "claude-opus-5-5");
+});
+
+test("a tool call carries Claude's description of it", () => {
+  const t = new Transcript();
+  t.loadHistory([
+    {
+      type: "assistant",
+      uuid: "1",
+      parent_tool_use_id: null,
+      message: { content: [{ type: "tool_use", id: "t", name: "Bash", input: { command: "git status", description: " Show working tree status " } }] },
+    },
+  ]);
+  const tool = t.get("t");
+  assert.ok(tool?.kind === "tool");
+  assert.equal(tool.description, "Show working tree status");
+  assert.equal(tool.title, "Bash: git status");
 });
 
 test("user text is classified", () => {

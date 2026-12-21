@@ -26,6 +26,8 @@ export type Item =
       name: string;
       title: string;
       detail: string;
+      /** Claude's own words for what the call does, such as "Show working tree status", when it gave them. */
+      description?: string;
       status: "running" | "done" | "error";
       output?: string;
     }
