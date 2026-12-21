@@ -103,8 +103,8 @@ rm key key.pub
 fixed region the first time the daemon starts. It is the Mac's identity, and
 the address phones dial comes from it.
 
-- **Lost:** the daemon makes a new key, with a new address. Run `kite pair`,
-  and on each phone tap **Unpair**, then scan.
+- **Lost:** the daemon makes a new key, with a new address. Run `kite pair`
+  and scan it on each phone, which replaces that Mac's old entry.
 - **Leaked:** someone could pose as the Mac to a phone. Delete it with
   `tailcat genkey --key=kite --delete`, run `brew services restart kite`, and
   pair each phone again.
@@ -116,21 +116,25 @@ is excluded from backups. It is stored encrypted with an AES key that the
 Android Keystore holds, in StrongBox when the phone has it, and never lets
 leave the phone. From Android 9 that AES key works only while the phone is
 unlocked, so a copy of the app's files is no use on its own. The phone's key
-is its identity: the daemon accepts only paired phones. Unpairing in the app
-keeps it.
+is its identity, the same for every Mac it pairs with: each daemon accepts
+only paired phones. Removing a Mac in the app keeps it.
 
 - **Lost**, for example on a new phone, after the app's data is cleared, or
   when the Keystore loses the AES key and the app says to pair again: pair
-  again, and remove the old entry with `kite devices revoke <id>`.
+  again with each Mac, and on each remove the old entry with
+  `kite devices revoke <id>`.
 - **Leaked, or the phone is stolen:** run `kite devices revoke <id>` straight
-  away. The daemon drops that phone's connections and stops accepting its
-  key. `~/Library/Logs/Kite/approvals.log` shows what any phone approved.
+  away on every Mac the phone was paired with. Each daemon drops that phone's
+  connections and stops accepting its key. `~/Library/Logs/Kite/approvals.log`
+  on each Mac shows what any phone approved there.
 
 ## Settings and paired phones
 
-`config.json` and `devices.json` in `~/Library/Application Support/Kite`.
-Neither is secret: `devices.json` holds public keys only. If they are lost,
-set `root` again and pair each phone again.
+`config.json`, `devices.json` and `host-id` in
+`~/Library/Application Support/Kite`. None is secret: `devices.json` holds
+public keys only, and `host-id` is a random value that lets phones recognize
+the Mac. If they are lost, set `root` again and pair each phone again; phones
+still recognize the Mac by its address and replace its old entry.
 
 ## Debug key
 

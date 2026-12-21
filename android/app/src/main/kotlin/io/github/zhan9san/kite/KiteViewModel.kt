@@ -34,8 +34,10 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
     private val link = Link(viewModelScope)
     val connection: StateFlow<Link.State> = link.state
 
-    val mac = MutableStateFlow(store.mac)
-    val screen = MutableStateFlow<Screen>(if (store.mac == null) Screen.Pair else Screen.Sessions)
+    /** Every paired host, and the current one: the app talks only to that one. */
+    val hosts = MutableStateFlow(store.hosts)
+    val host = MutableStateFlow(store.current)
+    val screen = MutableStateFlow<Screen>(if (store.current == null) Screen.Pair else Screen.Sessions)
     private val backStack = ArrayDeque<Screen>()
 
     val sessions = MutableStateFlow<List<SessionSummary>>(emptyList())
@@ -62,28 +64,51 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The app came to the screen or left it. The connection lingers briefly after leaving. */
     fun foreground(visible: Boolean) {
-        val paired = store.mac ?: return
+        if (host.value == null) return
         stopJob?.cancel()
         if (visible) {
-            val key = try {
-                store.key
-            } catch (error: Exception) {
-                message.value = getApplication<Application>().getString(R.string.key_unavailable, error.message)
-                return
-            }
-            if (store.mac == null) {
-                // The old key could not be decrypted, so the store made a new one and forgot the Mac.
-                unpair()
-                message.value = getApplication<Application>().getString(R.string.key_lost)
-                return
-            }
-            link.start(paired.address, key)
+            connect()
         } else {
             stopJob = viewModelScope.launch {
                 delay(30_000)
                 link.stop()
             }
         }
+    }
+
+    /** Connects to the current host, if there is one. */
+    private fun connect() {
+        if (store.current == null) return
+        val key = try {
+            store.key
+        } catch (error: Exception) {
+            message.value = getApplication<Application>().getString(R.string.key_unavailable, error.message)
+            return
+        }
+        val current = store.current
+        if (current == null) {
+            // The old key could not be decrypted, so the store made a new one and forgot every host.
+            reset()
+            message.value = getApplication<Application>().getString(R.string.key_lost)
+            return
+        }
+        link.start(current.address, key)
+    }
+
+    /**
+     * Drops the connection and everything shown for the previous host, then
+     * goes to the current host's sessions, or to pairing when none is left.
+     */
+    private fun reset() {
+        link.stop()
+        hosts.value = store.hosts
+        host.value = store.current
+        sessions.value = emptyList()
+        folders.value = null
+        chat.value = null
+        root.value = "~"
+        backStack.clear()
+        screen.value = if (host.value == null) Screen.Pair else Screen.Sessions
     }
 
     fun retry() = link.retryNow()
@@ -112,7 +137,7 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
                 chat.value = null
                 viewModelScope.launch { reopen(to.id, null) }
             }
-            Screen.Pair -> Unit
+            Screen.Pair -> if (pairing.value is PairingState.Failed) pairing.value = PairingState.Idle
         }
     }
 
@@ -124,12 +149,18 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun onConnected() {
-        runCatching { link.call("hello")?.decode<Hello>() }.getOrNull()?.let { hello ->
+        val address = host.value?.address ?: return
+        val hello = runCatching { link.call("hello")?.decode<Hello>() }.getOrNull()
+        // Switched to another host meanwhile: its own connection takes over.
+        if (host.value?.address != address) return
+        if (hello != null) {
             root.value = hello.root
-            val current = store.mac
-            if (current != null && current.name != hello.mac) {
-                store.mac = current.copy(name = hello.mac)
-                mac.value = store.mac
+            val reported: (Host) -> Host = { it.copy(name = hello.mac, id = hello.hostId ?: it.id) }
+            val shown = host.value
+            if (shown != null && reported(shown) != shown) {
+                store.update(address, reported)
+                hosts.value = store.hosts
+                host.value = store.current
             }
         }
         when (val current = screen.value) {
@@ -141,10 +172,12 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refreshSessions() {
+        val address = host.value?.address ?: return
         viewModelScope.launch {
             sessionsLoading.value = true
             try {
-                sessions.value = link.call("sessions")?.decode<List<SessionSummary>>().orEmpty()
+                val list = link.call("sessions")?.decode<List<SessionSummary>>().orEmpty()
+                if (host.value?.address == address) sessions.value = list
             } catch (error: Exception) {
                 if (link.state.value == Link.State.Connected) message.value = error.message
             } finally {
@@ -290,27 +323,43 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val result = pairWithMac(parsed, store.key, phoneName())
-                link.stop()
-                store.mac = Mac(result.address, result.mac, result.device)
-                mac.value = store.mac
+                store.add(Host(result.address, result.mac, result.device, result.hostId))
                 pairing.value = PairingState.Idle
-                backStack.clear()
-                screen.value = Screen.Sessions
-                link.start(result.address, store.key)
+                reset()
+                connect()
             } catch (error: Exception) {
                 pairing.value = PairingState.Failed(error.message ?: getApplication<Application>().getString(R.string.pair_failed))
             }
         }
     }
 
-    fun unpair() {
-        link.stop()
-        store.mac = null
-        mac.value = null
-        sessions.value = emptyList()
-        chat.value = null
-        backStack.clear()
-        screen.value = Screen.Pair
+    /** Opens pairing to add another host. Back returns to the current one. */
+    fun addHost() = navigate(Screen.Pair)
+
+    fun switchHost(address: String) {
+        if (host.value?.address == address) return
+        store.select(address)
+        reset()
+        connect()
+    }
+
+    /** A blank [label] goes back to the name the host reports. */
+    fun renameHost(address: String, label: String) {
+        store.rename(address, label)
+        hosts.value = store.hosts
+        host.value = store.current
+    }
+
+    /** Forgets a host. The host still allows this phone until it is revoked there. */
+    fun removeHost(address: String) {
+        val wasCurrent = host.value?.address == address
+        store.remove(address)
+        if (wasCurrent) {
+            reset()
+            connect()
+        } else {
+            hosts.value = store.hosts
+        }
     }
 
     private fun phoneName(): String {

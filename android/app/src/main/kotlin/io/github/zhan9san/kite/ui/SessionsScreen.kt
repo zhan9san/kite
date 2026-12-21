@@ -19,6 +19,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.zhan9san.kite.Host
 import io.github.zhan9san.kite.KiteViewModel
 import io.github.zhan9san.kite.Link
 import io.github.zhan9san.kite.R
@@ -46,28 +48,56 @@ import io.github.zhan9san.kite.SessionSummary
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SessionsScreen(model: KiteViewModel) {
-    val mac by model.mac.collectAsStateWithLifecycle()
+    val host by model.host.collectAsStateWithLifecycle()
+    val hosts by model.hosts.collectAsStateWithLifecycle()
     val connection by model.connection.collectAsStateWithLifecycle()
     val sessions by model.sessions.collectAsStateWithLifecycle()
     val loading by model.sessionsLoading.collectAsStateWithLifecycle()
     val root by model.root.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf(false) }
-    var confirmUnpair by remember { mutableStateOf(false) }
+    var switcher by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf<Host?>(null) }
+    var removing by remember { mutableStateOf<Host?>(null) }
     var warn by remember { mutableStateOf<SessionSummary?>(null) }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text(mac?.name ?: stringResource(R.string.app_name), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            connectionLabel(connection),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (connection == Link.State.Connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    Box {
+                        Row(
+                            Modifier.clickable(onClickLabel = stringResource(R.string.switch_mac)) { switcher = true },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f, fill = false)) {
+                                Text(host?.shownName ?: stringResource(R.string.app_name), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    connectionLabel(connection),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (connection == Link.State.Connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Text(" ▾", style = MaterialTheme.typography.titleMedium)
+                        }
+                        DropdownMenu(expanded = switcher, onDismissRequest = { switcher = false }) {
+                            for (each in hosts) {
+                                DropdownMenuItem(
+                                    text = { Text(each.shownName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    trailingIcon = if (each.address == host?.address) ({ Text("✓") }) else null,
+                                    onClick = {
+                                        switcher = false
+                                        model.switchHost(each.address)
+                                    },
+                                )
+                            }
+                            HorizontalDivider()
+                            DropdownMenuItem(text = { Text(stringResource(R.string.add_mac)) }, onClick = {
+                                switcher = false
+                                model.addHost()
+                            })
+                        }
                     }
                 },
                 actions = {
@@ -79,9 +109,13 @@ fun SessionsScreen(model: KiteViewModel) {
                                 menu = false
                                 model.refreshSessions()
                             })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.unpair_menu)) }, onClick = {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.rename_menu)) }, onClick = {
                                 menu = false
-                                confirmUnpair = true
+                                renaming = host
+                            })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.remove_menu)) }, onClick = {
+                                menu = false
+                                removing = host
                             })
                         }
                     }
@@ -141,18 +175,41 @@ fun SessionsScreen(model: KiteViewModel) {
         )
     }
 
-    if (confirmUnpair) {
+    renaming?.let { target ->
+        var name by remember(target.address) { mutableStateOf(target.shownName) }
         AlertDialog(
-            onDismissRequest = { confirmUnpair = false },
-            title = { Text(stringResource(R.string.unpair_title)) },
-            text = { Text(stringResource(R.string.unpair_text)) },
+            onDismissRequest = { renaming = null },
+            title = { Text(stringResource(R.string.rename_title)) },
+            text = {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    supportingText = { Text(stringResource(R.string.rename_hint, target.name)) },
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
-                    confirmUnpair = false
-                    model.unpair()
-                }) { Text(stringResource(R.string.unpair)) }
+                    renaming = null
+                    model.renameHost(target.address, name)
+                }) { Text(stringResource(R.string.save)) }
             },
-            dismissButton = { TextButton(onClick = { confirmUnpair = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+
+    removing?.let { target ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text(stringResource(R.string.remove_title, target.shownName)) },
+            text = { Text(stringResource(R.string.remove_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    removing = null
+                    model.removeHost(target.address)
+                }) { Text(stringResource(R.string.remove)) }
+            },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

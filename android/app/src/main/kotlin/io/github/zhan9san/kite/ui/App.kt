@@ -42,6 +42,7 @@ fun KiteTheme(content: @Composable () -> Unit) {
 fun KiteApp(model: KiteViewModel, onFinish: () -> Unit) {
     val screen by model.screen.collectAsStateWithLifecycle()
     val message by model.message.collectAsStateWithLifecycle()
+    val hosts by model.hosts.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(message) {
@@ -50,7 +51,8 @@ fun KiteApp(model: KiteViewModel, onFinish: () -> Unit) {
         snackbar.showSnackbar(text)
     }
 
-    BackHandler(enabled = screen != Screen.Sessions && screen != Screen.Pair) {
+    // Pairing goes back only when it was opened to add another host.
+    BackHandler(enabled = screen != Screen.Sessions && (screen != Screen.Pair || hosts.isNotEmpty())) {
         if (!model.back()) onFinish()
     }
 

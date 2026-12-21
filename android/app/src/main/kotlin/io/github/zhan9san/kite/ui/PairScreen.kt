@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +41,7 @@ import io.github.zhan9san.kite.R
 @Composable
 fun PairScreen(model: KiteViewModel) {
     val state by model.pairing.collectAsStateWithLifecycle()
+    val hosts by model.hosts.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var pasted by remember { mutableStateOf("") }
     val working = state == PairingState.Working
@@ -49,8 +51,13 @@ fun PairScreen(model: KiteViewModel) {
             Modifier.systemBarsPadding().imePadding().padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Spacer(Modifier.height(24.dp))
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displaySmall)
+            if (hosts.isEmpty()) {
+                Spacer(Modifier.height(24.dp))
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displaySmall)
+            } else {
+                TextButton(onClick = { model.back() }, enabled = !working) { Text(stringResource(R.string.cancel)) }
+                Text(stringResource(R.string.add_mac), style = MaterialTheme.typography.displaySmall)
+            }
             Text(stringResource(R.string.pair_subtitle), style = MaterialTheme.typography.titleMedium)
             Text(
                 stringResource(R.string.pair_instructions),

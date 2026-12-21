@@ -9,6 +9,7 @@ export interface Paths {
   socket: string;
   config: string;
   devices: string;
+  hostId: string;
   log: string;
   approvals: string;
   launchAgent: string;
@@ -27,6 +28,7 @@ export function kitePaths(env: NodeJS.ProcessEnv = process.env): Paths {
     socket: join(state, "kite.sock"),
     config: join(state, "config.json"),
     devices: join(state, "devices.json"),
+    hostId: join(state, "host-id"),
     log: join(logs, "kite.log"),
     approvals: join(logs, "approvals.log"),
     launchAgent: join(home, "Library", "LaunchAgents", `${LAUNCH_AGENT_LABEL}.plist`),
