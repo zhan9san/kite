@@ -3,15 +3,22 @@
     <string name="app_name">Kite</string>
 
     <!-- Pairing -->
-    <string name="pair_subtitle">Use Claude Code on your Mac from this phone.</string>
-    <string name="pair_instructions">On your Mac, start the daemon with kite daemon, then run kite pair in another terminal and scan the QR code it shows.</string>
+    <string name="pair_subtitle">Claude Code on your Mac, from your phone.</string>
+    <string name="pair_step_install">Install Kite on your Mac</string>
+    <string name="pair_step_install_other">Install Kite on the other Mac</string>
+    <string name="pair_step_install_text">It needs Claude Code, signed in, and Homebrew.</string>
+    <string name="pair_install_commands" translatable="false">brew install zhan9san/tap/kite\nbrew services start kite</string>
+    <string name="pair_step_pair">Run kite pair on the Mac</string>
+    <string name="pair_step_pair_text">It shows a QR code.</string>
     <string name="pair_command" translatable="false">kite pair</string>
+    <string name="pair_step_scan">Scan the code with this phone</string>
     <string name="pair_scan">Scan QR code</string>
-    <string name="pair_paste_label">Or paste the link kite pair prints:</string>
+    <string name="pair_paste_instead">Paste a link instead</string>
+    <string name="pair_paste_label">The link kite pair prints</string>
     <string name="pair_paste_hint" translatable="false">kite://pair?…</string>
     <string name="pair_button">Pair</string>
     <string name="pair_working">Pairing with your Mac…</string>
-    <string name="pair_scanner_error">Scanner: %1$s</string>
+    <string name="pair_scanner_error">Could not open the scanner: %1$s. Paste the link instead.</string>
     <string name="pair_bad_link">That is not a Kite pairing link. Run kite pair on your Mac and scan its QR code.</string>
     <string name="pair_failed">Pairing failed</string>
 
