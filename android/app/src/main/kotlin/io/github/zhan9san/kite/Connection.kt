@@ -72,7 +72,7 @@ class TailcatLine private constructor(private val client: TailcatClient, private
             for (i in chunk.indices) {
                 if (chunk[i] != '\n'.code.toByte()) continue
                 pending.write(chunk, start, i - start)
-                val line = pending.toString(Charsets.UTF_8)
+                val line = String(pending.toByteArray(), Charsets.UTF_8)
                 pending.reset()
                 start = i + 1
                 if (line.isNotBlank() && !onLine(line)) return

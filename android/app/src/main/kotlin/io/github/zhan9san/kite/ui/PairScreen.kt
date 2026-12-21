@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -43,6 +44,7 @@ fun PairScreen(model: KiteViewModel) {
     val state by model.pairing.collectAsStateWithLifecycle()
     val hosts by model.hosts.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     var pasted by remember { mutableStateOf("") }
     val working = state == PairingState.Working
 
@@ -69,7 +71,7 @@ fun PairScreen(model: KiteViewModel) {
                     val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
                     GmsBarcodeScanning.getClient(context, options).startScan()
                         .addOnSuccessListener { barcode -> barcode.rawValue?.let { model.pair(it) } }
-                        .addOnFailureListener { error -> model.message.value = context.getString(R.string.pair_scanner_error, error.message) }
+                        .addOnFailureListener { error -> model.message.value = resources.getString(R.string.pair_scanner_error, error.message) }
                 },
                 enabled = !working,
                 modifier = Modifier.fillMaxWidth(),
