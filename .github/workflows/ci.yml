@@ -2,17 +2,53 @@ name: CI
 
 on:
   pull_request:
+  # Pull requests can only read caches; runs on main save the npm and Gradle
+  # caches that pull requests then start from.
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # A new push to a pull request replaces its run; every run on main finishes.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      daemon: ${{ steps.diff.outputs.daemon }}
+      android: ${{ steps.diff.outputs.android }}
+    steps:
+      # A pull request runs only the jobs whose folders it changes. A change to
+      # the workflows runs both, and so does every push to main.
+      - id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          files=""
+          if [ -n "$PR" ]; then
+            files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[].filename')
+          fi
+          check() {  # the job, then the paths that run it
+            run=false
+            if [ -z "$PR" ] || grep -qE "$2" <<<"$files"; then run=true; fi
+            echo "$1=$run" | tee -a "$GITHUB_OUTPUT"
+          }
+          check daemon '^(daemon/|\.github/)'
+          # The app takes its version from daemon/package.json.
+          check android '^(android/|daemon/package\.json$|\.github/)'
+
   daemon:
     name: Daemon
+    needs: changes
+    if: needs.changes.outputs.daemon == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -31,6 +67,8 @@ jobs:
 
   android:
     name: Android
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
