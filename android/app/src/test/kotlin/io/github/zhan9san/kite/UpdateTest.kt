@@ -2,6 +2,7 @@ package io.github.zhan9san.kite
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class UpdateTest {
@@ -27,6 +28,23 @@ class UpdateTest {
     fun aDismissedVersionStaysHiddenUntilTheNextOne() {
         assertEquals(UpdateState.None, updateFor(app = "0.1.1", mac = "0.2.0", dismissed = "0.2.0"))
         assertEquals(UpdateState.Available("0.3.0"), updateFor(app = "0.1.1", mac = "0.3.0", dismissed = "0.2.0"))
+    }
+
+    @Test
+    fun aManualCheckFollowsTheMac() {
+        assertEquals(UpdateCheck.Install("0.2.1"), checkResult(app = "0.2.0", mac = "0.2.1", latest = "0.2.1"))
+        assertEquals(UpdateCheck.Install("0.2.1"), checkResult(app = "0.2.0", mac = "0.2.1", latest = "0.3.0"))
+        assertEquals(UpdateCheck.UpgradeMac("0.3.0"), checkResult(app = "0.2.0", mac = "0.2.0", latest = "0.3.0"))
+        assertEquals(UpdateCheck.UpgradeMac("0.3.0"), checkResult(app = "0.2.0", mac = null, latest = "0.3.0"))
+        assertEquals(UpdateCheck.UpToDate, checkResult(app = "0.2.0", mac = "0.2.0", latest = "0.2.0"))
+        assertEquals(UpdateCheck.UpToDate, checkResult(app = "0.2.1", mac = "0.2.0", latest = "0.2.1"))
+    }
+
+    @Test
+    fun githubsLatestReleaseRedirectGivesTheVersion() {
+        assertEquals("0.2.0", releaseVersion("https://github.com/zhan9san/kite/releases/tag/v0.2.0"))
+        assertThrows(java.io.IOException::class.java) { releaseVersion("https://github.com/zhan9san/kite/releases") }
+        assertThrows(java.io.IOException::class.java) { releaseVersion("https://github.com/zhan9san/kite/releases/tag/nightly") }
     }
 
     @Test

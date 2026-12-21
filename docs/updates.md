@@ -16,10 +16,25 @@ it with its own:
 - **Later** or **Hide** hides the banner until a Mac reports another version.
   With several Macs, the banner follows the current one.
 
-The phone sends no request just to check: no GitHub API and no background job.
-Debug builds never offer an update. They are a separate app,
-`io.github.zhan9san.kite.debug`, which `kite.apk` would install next to
-instead of updating.
+The phone never checks on its own: no background job, and no request to
+GitHub unless you tap **Check for updates**, below. Debug builds never offer
+an update. They are a separate app, `io.github.zhan9san.kite.debug`, which
+`kite.apk` would install next to instead of updating.
+
+## Checking by hand
+
+**About → Check for updates**, in the session list's menu, asks GitHub for
+the newest release, only when tapped:
+
+- **The Mac is newer than the app:** it offers **Update**, as the banner does.
+- **A release is newer than the Mac:** it says to upgrade the Mac first. The
+  app follows the Mac, so its update shows once the Mac runs that release.
+- **Otherwise:** "Kite is up to date."
+
+It reads where `https://github.com/zhan9san/kite/releases/latest` redirects
+to, `…/releases/tag/v<version>`, rather than calling GitHub's API. The API
+allows 60 requests an hour per address without a login, and a whole office or
+mobile network often shares one address.
 
 ## How the app installs it
 
@@ -57,9 +72,10 @@ Phones see the new version once they next connect to that Mac.
 - **Not only through the browser:** downloading, opening the file and
   installing takes several steps, and only an app that installs itself can
   skip Android's prompt.
-- **No check against GitHub:** the version that matters is the Mac's. A newer
-  GitHub release could be ahead of the Mac, and the app would then be newer
-  than the daemon it talks to. It also keeps the phone from contacting
-  anything but the Mac until you tap **Update**.
+- **No automatic check against GitHub:** the version that matters is the
+  Mac's. A newer GitHub release could be ahead of the Mac, and the app would
+  then be newer than the daemon it talks to. It also keeps the phone from
+  contacting anything but the Mac until you tap **Check for updates** or
+  **Update**.
 - **No server of Kite's own:** the APK comes from the GitHub release that the
   Release workflow publishes and checks is signed with the release key.

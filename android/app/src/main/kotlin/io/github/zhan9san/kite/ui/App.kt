@@ -72,6 +72,8 @@ fun KiteApp(model: KiteViewModel, onFinish: () -> Unit) {
             Screen.Sessions -> SessionsScreen(model)
             is Screen.NewSession -> NewSessionScreen(model, current.path)
             is Screen.Chat -> ChatScreen(model)
+            Screen.Macs -> MacsScreen(model)
+            Screen.About -> AboutScreen(model)
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
