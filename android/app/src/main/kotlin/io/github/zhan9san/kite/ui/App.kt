@@ -3,8 +3,11 @@ package io.github.zhan9san.kite.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,6 +29,7 @@ fun KiteApp(model: KiteViewModel, onFinish: () -> Unit) {
     val message by model.message.collectAsStateWithLifecycle()
     val hosts by model.hosts.collectAsStateWithLifecycle()
     val update by model.update.collectAsStateWithLifecycle()
+    val pairOffer by model.pairOffer.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
 
@@ -57,6 +61,17 @@ fun KiteApp(model: KiteViewModel, onFinish: () -> Unit) {
             Screen.About -> AboutScreen(model)
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+
+    // A pairing link from outside the app pairs only once the person agrees.
+    pairOffer?.let { offer ->
+        AlertDialog(
+            onDismissRequest = { model.dismissPairOffer() },
+            title = { Text(stringResource(R.string.pair_offer_title, offer.mac.take(60))) },
+            text = { Text(stringResource(R.string.pair_offer_text)) },
+            confirmButton = { TextButton(onClick = { model.acceptPairOffer() }) { Text(stringResource(R.string.pair_button)) } },
+            dismissButton = { TextButton(onClick = { model.dismissPairOffer() }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 }
 

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { Devices, hostId, isNodeKey, PairingCode, pairingLink } from "../src/devices.ts";
+import { deviceName, Devices, fingerprint, hostId, isNodeKey, PairingCode, pairingLink } from "../src/devices.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "kite-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -41,6 +41,24 @@ test("the host ID is made once and kept", () => {
   const replaced = hostId(file);
   assert.notEqual(replaced, id);
   assert.equal(hostId(file), replaced);
+});
+
+test("a phone's code is its key's first 8 bytes, in groups of four", () => {
+  assert.equal(fingerprint("nodekey:0123456789abcdef" + "00".repeat(24)), "0123 4567 89ab cdef");
+  assert.equal(fingerprint(KEY), "abab abab abab abab");
+});
+
+test("phone names are safe to print in a terminal", () => {
+  assert.equal(deviceName("Pixel\u001b[31m 9\n"), "Pixel[31m 9");
+  assert.equal(deviceName("ab\u202Ecd\u200B"), "abcd");
+  assert.equal(deviceName("   "), "Phone");
+  assert.equal(deviceName(42), "Phone");
+  assert.equal(deviceName("📱".repeat(70)), "📱".repeat(60));
+  const file = join(scratch, "unsafe-devices.json");
+  writeFileSync(file, JSON.stringify({ devices: [{ id: "a1b2c3", name: "Old\u001b]0;title\u0007", key: KEY, added: "" }] }));
+  const devices = new Devices(file);
+  assert.equal(devices.all()[0]?.name, "Old]0;title");
+  assert.equal(devices.add("New\r\nname", OTHER).name, "Newname");
 });
 
 test("node keys are checked", () => {

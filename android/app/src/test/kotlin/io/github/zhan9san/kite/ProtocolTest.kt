@@ -1,5 +1,6 @@
 package io.github.zhan9san.kite
 
+import io.tailcat.NodePrivateKey
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -8,6 +9,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProtocolTest {
+    @Test
+    fun theFingerprintIsTheCodeKitePairShowsForThisKey() {
+        val key = NodePrivateKey.generate()
+        val hex = key.publicKey.rawValue.joinToString("") { "%02x".format(it) }
+        // The daemon gets the key as Tailcat's "nodekey:<hex>" and shows its first 16 hex digits.
+        assertEquals("nodekey:$hex", key.publicKey.toString())
+        assertEquals(hex.take(16).chunked(4).joinToString(" "), key.fingerprint())
+        assertTrue(Regex("[0-9a-f]{4}( [0-9a-f]{4}){3}").matches(key.fingerprint()))
+    }
+
     @Test
     fun pairLinksParse() {
         val link = PairLink.parse(" kite://pair?addr=tc1abc-def&code=k3y9&mac=Jack%27s+Mac ")

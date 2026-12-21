@@ -18,6 +18,9 @@
     <string name="pair_paste_hint" translatable="false">kite://pair?…</string>
     <string name="pair_button">Pair</string>
     <string name="pair_working">Pairing with your Mac…</string>
+    <string name="pair_check_code">On the Mac, kite pair asks you to confirm. Type y there only if it shows this code:</string>
+    <string name="pair_offer_title">Pair with %1$s?</string>
+    <string name="pair_offer_text">A link asked Kite to pair with this Mac. Continue only if you just ran kite pair on your own Mac: a paired Mac gets everything you send from Kite.</string>
     <string name="pair_scanner_error">Could not open the scanner: %1$s. Paste the link instead.</string>
     <string name="pair_bad_link">That is not a Kite pairing link. Run kite pair on your Mac and scan its QR code.</string>
     <string name="pair_failed">Pairing failed</string>

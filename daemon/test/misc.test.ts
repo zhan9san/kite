@@ -1,11 +1,17 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { EventEmitter } from "node:events";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import type { Socket } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
 import { driftWarning, parseClaudeVersion } from "../src/claude.ts";
+import { Answers } from "../src/daemon.ts";
 import { parseEnvOutput } from "../src/env.ts";
+import { Log } from "../src/log.ts";
 import { fromHomebrew, stablePath } from "../src/paths.ts";
 import { encodeFrame, parseFrame } from "../src/protocol.ts";
-import { serveArgs } from "../src/tailcat.ts";
+import { redactAddresses, serveArgs } from "../src/tailcat.ts";
 import { VERSION } from "../src/version.ts";
 
 test("the environment is read after whatever the shell printed first", () => {
@@ -35,6 +41,40 @@ test("tailcat serve never gets an empty allow list", () => {
   ]);
   assert.ok(serveArgs({ key: "kite", allow: ["nodekey:a", "nodekey:b"], command: ["x"] }).includes("--allow=nodekey:a,nodekey:b"));
   assert.ok(!serveArgs({ key: "new", allow: undefined, command: ["x"] }).some((a) => a.startsWith("--allow")));
+});
+
+const ADDRESS = "tcp" + "Ab_-9".repeat(49);
+
+test("Tailcat addresses never reach the log", () => {
+  assert.equal(
+    redactAddresses(`# 🐈 Server listening with saved key "kite": ${ADDRESS}`),
+    '# 🐈 Server listening with saved key "kite": tc…(address hidden)',
+  );
+  assert.equal(redactAddresses("# Selected bootstrap relay region 304, Tokyo"), "# Selected bootstrap relay region 304, Tokyo");
+});
+
+test("addresses an earlier version logged are hidden", () => {
+  const scratch = mkdtempSync(join(tmpdir(), "kite-log-"));
+  after(() => rmSync(scratch, { recursive: true, force: true }));
+  const file = join(scratch, "kite.log");
+  writeFileSync(file, `a info main tailcat: # listening: ${ADDRESS}\nb info paired Pixel\n`);
+  const log = new Log(file, false);
+  log.scrub(redactAddresses);
+  assert.equal(readFileSync(file, "utf8"), "a info main tailcat: # listening: tc…(address hidden)\nb info paired Pixel\n");
+  new Log(join(scratch, "missing.log"), false).scrub(redactAddresses);
+});
+
+test("a CLI's answers go to the question waiting for them", async () => {
+  const socket = new EventEmitter() as unknown as Socket;
+  const answers = new Answers(socket);
+  answers.put("dropped: nobody asked");
+  const first = answers.next();
+  answers.put('{"confirm":true}');
+  assert.equal(await first, '{"confirm":true}');
+  const second = answers.next();
+  socket.emit("close");
+  assert.equal(await second, undefined);
+  assert.equal(await answers.next(), undefined);
 });
 
 test("frames round-trip as single lines", () => {

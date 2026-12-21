@@ -6,7 +6,7 @@ import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getSessionMessages, listSessions, type Options, query } from "@anthropic-ai/claude-agent-sdk";
 import { type ClaudeInfo, findClaude } from "./claude.ts";
-import { type Device, Devices, hostId, isNodeKey, PairingCode, pairingLink } from "./devices.ts";
+import { type Device, deviceName, Devices, fingerprint, hostId, isNodeKey, PairingCode, pairingLink } from "./devices.ts";
 import { loginShellEnv, which } from "./env.ts";
 import { Log } from "./log.ts";
 import { Manager } from "./manager.ts";
@@ -14,7 +14,7 @@ import { kitePaths, type Paths, stablePath, tilde, untilde } from "./paths.ts";
 import { type AskAnswer, encodeFrame, type Frame, parseFrame, PROTOCOL_VERSION, type SessionSummary } from "./protocol.ts";
 import type { Subscriber } from "./session.ts";
 import { Awake } from "./sleep.ts";
-import { ensureKey, KEY_NAME, TailcatServer } from "./tailcat.ts";
+import { ensureKey, KEY_NAME, redactAddresses, TailcatServer } from "./tailcat.ts";
 import { VERSION } from "./version.ts";
 
 /** The CLI next to this file: cli.ts when run from source, cli.js once built. */
@@ -49,10 +49,42 @@ interface Pairing {
   link: string;
   waiters: ((device: Device | undefined) => void)[];
   timer: NodeJS.Timeout;
+  /** Asks the person at `kite pair` whether to pair this phone. */
+  confirm: (name: string, fingerprint: string) => Promise<boolean>;
 }
 
 function send(socket: Socket, value: unknown): void {
   if (!socket.destroyed) socket.write(JSON.stringify(value) + "\n");
+}
+
+/** Lines a CLI sends after its first, each answering a question the daemon asked it. */
+export class Answers {
+  private waiting: ((line: string | undefined) => void) | undefined;
+  private closed = false;
+
+  constructor(socket: Socket) {
+    socket.once("close", () => {
+      this.closed = true;
+      this.settle(undefined);
+    });
+  }
+
+  put(line: string): void {
+    this.settle(line);
+  }
+
+  /** The next line, or undefined once the CLI has hung up. A line nobody waits for is dropped. */
+  next(): Promise<string | undefined> {
+    this.settle(undefined);
+    if (this.closed) return Promise.resolve(undefined);
+    return new Promise((resolve) => (this.waiting = resolve));
+  }
+
+  private settle(line: string | undefined): void {
+    const waiting = this.waiting;
+    this.waiting = undefined;
+    waiting?.(line);
+  }
 }
 
 /** The long-running `kite daemon`. */
@@ -70,6 +102,7 @@ export class Daemon {
   main: TailcatServer | undefined;
   manager!: Manager;
   private pairing: Pairing | undefined;
+  private startingPairing = false;
   private server: Server | undefined;
   private readonly links = new Set<PhoneLink>();
   private readonly awake = new Awake();
@@ -85,6 +118,8 @@ export class Daemon {
   }
 
   async start(): Promise<void> {
+    // Versions up to 0.2.2 logged the Tailcat address; hide it in what they wrote.
+    this.log.scrub(redactAddresses);
     this.log.info(`kite ${VERSION} starting`);
     await this.reloadEnv();
     this.manager = new Manager({
@@ -220,9 +255,15 @@ export class Daemon {
         socket.destroy();
         return;
       }
-      if (hello.hello === "pipe") handler = this.acceptPhone(socket, hello);
-      else if (hello.hello === "cli") void this.control(socket, hello);
-      else socket.destroy();
+      if (hello.hello === "pipe") {
+        handler = this.acceptPhone(socket, hello);
+      } else if (hello.hello === "cli") {
+        const answers = new Answers(socket);
+        handler = (line) => answers.put(line);
+        void this.control(socket, hello, answers);
+      } else {
+        socket.destroy();
+      }
     });
   }
 
@@ -268,9 +309,22 @@ export class Daemon {
       socket.end();
       return;
     }
-    const name = typeof params.params?.name === "string" && params.params.name.trim() ? params.params.name.trim().slice(0, 60) : "Phone";
+    // Whoever saw the QR code could have used it first, so the person at `kite pair` checks the phone's key.
+    const name = deviceName(params.params?.name);
+    const code = fingerprint(key);
+    this.log.info(`asking the Mac to confirm ${name} (${code})`);
+    const gone = new Promise<"gone">((resolve) => socket.once("close", () => resolve("gone")));
+    const answer = await Promise.race([pairing.confirm(name, code).then((yes) => (yes ? "yes" : "no")), gone]);
+    if (answer !== "yes") {
+      this.log.warn(answer === "no" ? `refused ${name} (${code}) on the Mac` : `${name} left before the Mac confirmed it`);
+      reply({ ok: false, error: "Pairing was refused on the Mac. Run kite pair again." });
+      socket.end();
+      // The code is used up either way.
+      if (this.pairing === pairing) this.endPairing(undefined);
+      return;
+    }
     const device = this.devices.add(name, key);
-    this.log.info(`paired ${device.name} (${device.id})`);
+    this.log.info(`paired ${device.name} (${device.id}, ${code})`);
     try {
       await this.main!.restart(this.devices.keys());
       const address = await this.main!.waitForAddress();
@@ -290,23 +344,34 @@ export class Daemon {
     this.endPairing(device);
   }
 
-  private async startPairing(): Promise<Pairing> {
-    if (this.pairing) return this.pairing;
+  private async startPairing(confirm: Pairing["confirm"]): Promise<Pairing> {
+    // One `kite pair` at a time, so a phone's confirmation goes to the terminal that showed its code.
+    if (this.pairing || this.startingPairing) throw new Error("kite pair is already running in another terminal");
     if (!this.tailcat || !this.main) throw new Error("tailcat is not installed; run: brew install tailcat");
+    this.startingPairing = true;
     const server = this.makeServer("new", undefined, ["pipe", "--pair"], false, "pairing");
-    server.start();
-    const address = await server.waitForAddress();
-    const code = new PairingCode();
-    const pairing: Pairing = {
-      code,
-      server,
-      link: pairingLink(address, code.code, hostname().replace(/\.local$/, "")),
-      waiters: [],
-      timer: setTimeout(() => this.endPairing(undefined), code.expires - Date.now()),
-    };
-    this.pairing = pairing;
-    this.log.info("pairing started");
-    return pairing;
+    try {
+      server.start();
+      const address = await server.waitForAddress();
+      const code = new PairingCode();
+      const pairing: Pairing = {
+        code,
+        server,
+        link: pairingLink(address, code.code, hostname().replace(/\.local$/, "")),
+        waiters: [],
+        timer: setTimeout(() => this.endPairing(undefined), code.expires - Date.now()),
+        confirm,
+      };
+      this.pairing = pairing;
+      this.log.info("pairing started");
+      return pairing;
+    } catch (error) {
+      // The pairing server lets anyone in; never leave it running without a pairing.
+      await server.stop();
+      throw error;
+    } finally {
+      this.startingPairing = false;
+    }
   }
 
   private endPairing(device: Device | undefined): void {
@@ -320,7 +385,7 @@ export class Daemon {
   }
 
   /** Commands from the `kite` CLI on this Mac. */
-  private async control(socket: Socket, request: Record<string, unknown>): Promise<void> {
+  private async control(socket: Socket, request: Record<string, unknown>, answers: Answers): Promise<void> {
     try {
       switch (request.cmd) {
         case "status":
@@ -343,7 +408,15 @@ export class Daemon {
           send(socket, { ok: true, result: { claude: this.claude?.path ?? null, warning: this.claude?.warning ?? null } });
           break;
         case "pair": {
-          const pairing = await this.startPairing();
+          const pairing = await this.startPairing(async (name, code) => {
+            send(socket, { ok: true, result: { confirm: { name, fingerprint: code } } });
+            const line = await answers.next();
+            try {
+              return (JSON.parse(line ?? "null") as { confirm?: unknown } | null)?.confirm === true;
+            } catch {
+              return false;
+            }
+          });
           send(socket, { ok: true, result: { link: pairing.link, expires: pairing.code.expires } });
           const device = await new Promise<Device | undefined>((resolve) => {
             pairing.waiters.push(resolve);

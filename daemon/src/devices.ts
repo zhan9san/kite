@@ -17,6 +17,27 @@ export function isNodeKey(value: unknown): value is string {
   return typeof value === "string" && KEY.test(value);
 }
 
+/**
+ * A short code for a phone's key: its first 8 bytes in hex, in groups of
+ * four. `kite pair` and the phone both show it, so the person pairing can
+ * check that the phone asking is theirs.
+ */
+export function fingerprint(key: string): string {
+  return key.slice("nodekey:".length, "nodekey:".length + 16).replace(/(.{4})(?=.)/g, "$1 ");
+}
+
+/** Control characters, and format characters that reorder or hide text. */
+const UNSAFE = /[\p{Cc}\p{Cf}\u2028\u2029]/gu;
+
+/**
+ * A phone's name as the phone sent it, made safe to print in a terminal and
+ * to write as one log line: at most 60 characters, "Phone" when empty.
+ */
+export function deviceName(value: unknown): string {
+  const name = typeof value === "string" ? [...value.replace(UNSAFE, "").trim()].slice(0, 60).join("").trim() : "";
+  return name || "Phone";
+}
+
 /** Paired phones, kept in devices.json. */
 export class Devices {
   private readonly file: string;
@@ -26,7 +47,7 @@ export class Devices {
     this.file = file;
     try {
       const data = JSON.parse(readFileSync(file, "utf8")) as { devices?: Device[] };
-      this.list = (data.devices ?? []).filter((d) => isNodeKey(d.key));
+      this.list = (data.devices ?? []).filter((d) => isNodeKey(d.key)).map((d) => ({ ...d, name: deviceName(d.name) }));
     } catch {
       this.list = [];
     }
@@ -47,6 +68,7 @@ export class Devices {
   /** Adds a phone, or renames it if its key is already paired. */
   add(name: string, key: string): Device {
     if (!isNodeKey(key)) throw new Error("not a Tailcat node key");
+    name = deviceName(name);
     const known = this.find(key);
     if (known) {
       known.name = name;
