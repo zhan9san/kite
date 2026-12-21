@@ -197,7 +197,7 @@ private fun Messages(state: ChatState, modifier: Modifier) {
             }
         }
         if (state.draft != null) {
-            item(key = "draft") { Markdown(state.draft.ifEmpty { "…" }) }
+            item(key = "draft") { Markdown(state.draft.ifEmpty { "…" }, streaming = true) }
         } else if (state.status == "running") {
             item(key = "working") {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -277,7 +277,7 @@ private fun ToolBody(item: Item) {
     ToolHeader(item.status, toolLabel(item), open, if (detail != null || output != null) ({ open = !open }) else null)
     if (open) {
         Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            detail?.let { Code(it) }
+            detail?.let { if (item.name == PLAN_TOOL) Markdown(it) else Code(it) }
             output?.let {
                 Text(stringResource(R.string.output), style = MaterialTheme.typography.labelSmall)
                 Code(it)
@@ -320,6 +320,9 @@ private fun ToolHeader(status: String?, title: String, open: Boolean, onClick: (
     }
 }
 
+/** Claude's plan, which it asks to leave plan mode with, is Markdown. */
+private const val PLAN_TOOL = "ExitPlanMode"
+
 @Composable
 private fun Code(text: String, maxHeight: Int = 320) {
     Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(6.dp), modifier = Modifier.fillMaxWidth()) {
@@ -353,10 +356,19 @@ private fun AskCard(ask: Ask, model: KiteViewModel) {
             if (question) {
                 QuestionForm(ask, model)
             } else {
+                val plan = ask.tool == PLAN_TOOL && ask.detail.isNotBlank()
                 // "Bash: npm test" above a box showing "npm test" says it twice; "Allow Bash?" reads better.
-                val header = if (ask.detail.isNotBlank() && ask.title.startsWith(ask.tool + ":")) stringResource(R.string.ask_allow, ask.tool) else ask.title
+                val header = when {
+                    plan -> stringResource(R.string.ask_plan)
+                    ask.detail.isNotBlank() && ask.title.startsWith(ask.tool + ":") -> stringResource(R.string.ask_allow, ask.tool)
+                    else -> ask.title
+                }
                 Text(header, style = MaterialTheme.typography.titleMedium)
-                if (ask.detail.isNotBlank()) Code(ask.detail, maxHeight = 200)
+                if (plan) {
+                    Box(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) { Markdown(ask.detail) }
+                } else if (ask.detail.isNotBlank()) {
+                    Code(ask.detail, maxHeight = 200)
+                }
                 ask.reason?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { model.answer(ask, "deny") }, colors = onCard(), modifier = Modifier.weight(1f).height(48.dp)) { Text(stringResource(R.string.deny)) }

@@ -303,6 +303,12 @@ Kotlin with Jetpack Compose.
   settings (mode, model, effort), tasks, MCP servers and plugins.
 - **Chat:** Markdown, streamed text, collapsible tool cards, diffs, the todo
   list, suggested next prompts, and a key row for `/` and `@`.
+- **Markdown:** commonmark-java with its tables, strikethrough, task list and
+  autolink extensions parses Claude's replies and plans; Kite draws them in
+  Compose. Tables and code blocks scroll sideways, and code blocks have a Copy
+  button. Only web links open on tap. While a reply streams, a `**`, `~~` or
+  backtick its last line has not closed yet is hidden. Syntax colours, math,
+  Mermaid and pictures are left out for now.
 - **Input:** text, voice dictation, and photos sent as image blocks.
 - **Tailcat:** tailcat-kotlin, which needs Android 7.0 (API 24) or later and
   has no published artifact yet. Its JVM jar, built from a pinned commit with

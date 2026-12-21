@@ -173,6 +173,11 @@
     <string name="ask_approval_label">Claude needs your approval</string>
     <string name="ask_question_label">Claude has a question</string>
     <string name="ask_allow">Allow %1$s?</string>
+    <string name="ask_plan">Start on this plan?</string>
+    <string name="copy_code">Copy code</string>
+    <string name="copied">Copied</string>
+    <string name="task_done">Done</string>
+    <string name="task_open">Not done</string>
     <string name="deny">Deny</string>
     <string name="allow">Allow</string>
     <string name="skip">Skip</string>

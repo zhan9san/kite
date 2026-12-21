@@ -58,21 +58,4 @@ class ProtocolTest {
         assertNull(eventBody("""{"text":null}""").string("text"))
         assertEquals("a", eventBody("""{"text":"a"}""").string("text"))
     }
-
-    @Test
-    fun markdownBlocks() {
-        val blocks = markdownBlocks("# Title\n\nSome **bold**\ntext.\n\n- one\n  - two\n1. first\n\n```kotlin\nval x = 1\n```\n> quoted")
-        assertEquals(
-            listOf(
-                Block.Heading(1, "Title"),
-                Block.Paragraph("Some **bold**\ntext."),
-                Block.Bullet("•", "one", 0),
-                Block.Bullet("•", "two", 1),
-                Block.Bullet("1.", "first", 0),
-                Block.Code("val x = 1", "kotlin"),
-                Block.Quote("quoted"),
-            ),
-            blocks,
-        )
-    }
 }
