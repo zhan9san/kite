@@ -9,7 +9,7 @@ import { driftWarning, parseClaudeVersion } from "../src/claude.ts";
 import { Answers } from "../src/daemon.ts";
 import { parseEnvOutput } from "../src/env.ts";
 import { Log } from "../src/log.ts";
-import { fromHomebrew, stablePath } from "../src/paths.ts";
+import { fromHomebrew, LAUNCH_AGENT_LABEL, loadedService, stablePath } from "../src/paths.ts";
 import { encodeFrame, parseFrame } from "../src/protocol.ts";
 import { redactAddresses, serveArgs } from "../src/tailcat.ts";
 import { VERSION } from "../src/version.ts";
@@ -97,4 +97,11 @@ test("stablePath goes through Homebrew's opt link when it exists", () => {
 test("VERSION comes from package.json", () => {
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
   assert.equal(VERSION, pkg.version);
+});
+
+test("kite restart finds the LaunchAgent that runs the daemon", () => {
+  assert.equal(loadedService((label) => label === "sh.brew.kite"), "sh.brew.kite");
+  assert.equal(loadedService((label) => label === "homebrew.mxcl.kite"), "homebrew.mxcl.kite");
+  assert.equal(loadedService((label) => label === LAUNCH_AGENT_LABEL), LAUNCH_AGENT_LABEL);
+  assert.equal(loadedService(() => false), undefined);
 });

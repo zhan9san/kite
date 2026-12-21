@@ -106,7 +106,7 @@ the address phones dial comes from it.
 - **Lost:** the daemon makes a new key, with a new address. Run `kite pair`
   and scan it on each phone, which replaces that Mac's old entry.
 - **Leaked:** someone could pose as the Mac to a phone. Delete it with
-  `tailcat genkey --key=kite --delete`, run `brew services restart kite`, and
+  `tailcat genkey --key=kite --delete`, run `kite restart`, and
   pair each phone again.
 
 ## Phone's Tailcat key
