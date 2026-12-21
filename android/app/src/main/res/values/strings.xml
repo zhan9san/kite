@@ -46,6 +46,16 @@
     <string name="remove_text">The phone forgets this Mac. To remove the phone on the Mac too, run kite devices revoke there.</string>
     <string name="remove">Remove</string>
     <string name="key_lost">This phone\'s key could no longer be decrypted, so it has a new one. Pair each Mac again, and on each remove the old entry with kite devices revoke.</string>
+    <string name="update_available">Kite %1$s is available. Your Mac already runs it.</string>
+    <string name="update">Update</string>
+    <string name="later">Later</string>
+    <string name="hide">Hide</string>
+    <string name="update_downloading">Downloading Kite %1$s…</string>
+    <string name="update_installing">Installing Kite %1$s. Kite closes while it installs; open it again afterwards.</string>
+    <string name="update_failed">Could not update to Kite %1$s: %2$s</string>
+    <string name="update_download">Download</string>
+    <string name="update_mac_behind">This Mac runs Kite %1$s, older than this app. On the Mac, run brew upgrade kite, then brew services restart kite.</string>
+    <string name="update_allow">Allow Kite to install apps, then tap Update again.</string>
     <string name="key_unavailable">Could not read this phone\'s key: %1$s</string>
 
     <!-- New session -->

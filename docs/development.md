@@ -109,8 +109,9 @@ commit.
    [release key](keys.md#release-key), publishes the GitHub release and points
    `Formula/kite.rb` in `zhan9san/homebrew-tap` at the tag. To rerun it for
    an existing tag, start it from the Actions tab.
-4. `brew update && brew upgrade kite && brew services restart kite`, and
-   install the new kite.apk on the phone.
+4. `brew update && brew upgrade kite && brew services restart kite`, then
+   tap **Update** in Kite on the phone. A phone sees a release only once its
+   Mac runs it; see [Updates](updates.md).
 
 The formula bundles Node.js 24 as its `node` resource; move it to a newer
 24.x with the checksums in `https://nodejs.org/dist/<version>/SHASUMS256.txt`.

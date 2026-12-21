@@ -49,12 +49,14 @@ To start sessions under another folder, set `root` in
 brew upgrade kite && brew services restart kite
 ```
 
-Then download kite.apk again and install it over the app.
+Then open Kite on the phone: it offers the matching update at the top of the
+session list. See [Updates](docs/updates.md).
 
 ## More
 
 - [Design](docs/design.md)
 - [Development](docs/development.md)
+- [Updates](docs/updates.md)
 
 ## License
 

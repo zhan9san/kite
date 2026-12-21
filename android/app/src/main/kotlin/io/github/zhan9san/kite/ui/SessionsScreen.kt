@@ -54,6 +54,7 @@ fun SessionsScreen(model: KiteViewModel) {
     val sessions by model.sessions.collectAsStateWithLifecycle()
     val loading by model.sessionsLoading.collectAsStateWithLifecycle()
     val root by model.root.collectAsStateWithLifecycle()
+    val update by model.update.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf(false) }
     var switcher by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<Host?>(null) }
@@ -126,32 +127,35 @@ fun SessionsScreen(model: KiteViewModel) {
             ExtendedFloatingActionButton(onClick = { model.navigate(Screen.NewSession("")) }) { Text(stringResource(R.string.new_session)) }
         },
     ) { padding ->
-        PullToRefreshBox(isRefreshing = loading, onRefresh = { model.refreshSessions() }, modifier = Modifier.padding(padding).fillMaxSize()) {
-            val groups = sessions.groupBy { it.folder }
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-                if (sessions.isEmpty() && !loading) {
-                    item {
-                        Text(
-                            if (connection == Link.State.Connected) stringResource(R.string.sessions_empty, root) else stringResource(R.string.sessions_waiting),
-                            modifier = Modifier.padding(24.dp),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    }
-                }
-                for ((folder, list) in groups) {
-                    item(key = "folder:$folder") {
-                        Text(
-                            folder.ifEmpty { root },
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
-                        )
-                    }
-                    items(list, key = { it.id }) { session ->
-                        SessionRow(session) {
-                            if (session.recent && session.status == "idle") warn = session else model.navigate(Screen.Chat(session.id))
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            UpdateBanner(update, onUpdate = { model.installUpdate(it) }, onDismiss = { model.dismissUpdate(it) })
+            PullToRefreshBox(isRefreshing = loading, onRefresh = { model.refreshSessions() }, modifier = Modifier.weight(1f).fillMaxWidth()) {
+                val groups = sessions.groupBy { it.folder }
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+                    if (sessions.isEmpty() && !loading) {
+                        item {
+                            Text(
+                                if (connection == Link.State.Connected) stringResource(R.string.sessions_empty, root) else stringResource(R.string.sessions_waiting),
+                                modifier = Modifier.padding(24.dp),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
                         }
-                        HorizontalDivider()
+                    }
+                    for ((folder, list) in groups) {
+                        item(key = "folder:$folder") {
+                            Text(
+                                folder.ifEmpty { root },
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
+                            )
+                        }
+                        items(list, key = { it.id }) { session ->
+                            SessionRow(session) {
+                                if (session.recent && session.status == "idle") warn = session else model.navigate(Screen.Chat(session.id))
+                            }
+                            HorizontalDivider()
+                        }
                     }
                 }
             }

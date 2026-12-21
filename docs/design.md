@@ -418,6 +418,8 @@ Kotlin with Jetpack Compose.
   `io.github.zhan9san.kite`. It is signed with Kite's release key, which is
   kept on the Mac and in the repository's Actions secrets and never
   committed. Debug builds are a separate app, `io.github.zhan9san.kite.debug`.
+  The app updates itself to the version the Mac runs: see
+  [Updates](updates.md).
 - **Language:** English, with every string in resource files so other
   languages can be added.
 - **Approvals:** milestone 1 relies on the phone's lock screen. Fingerprint or
