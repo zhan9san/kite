@@ -33,6 +33,8 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
     private val store = Store(app)
     private val link = Link(viewModelScope)
     val connection: StateFlow<Link.State> = link.state
+    private val updater = (app as KiteApplication).updater
+    val update: StateFlow<UpdateState> = updater.state
 
     /** Every paired host, and the current one: the app talks only to that one. */
     val hosts = MutableStateFlow(store.hosts)
@@ -155,6 +157,7 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
         if (host.value?.address != address) return
         if (hello != null) {
             root.value = hello.root
+            updater.check(hello.version)
             val reported: (Host) -> Host = { it.copy(name = hello.mac, id = hello.hostId ?: it.id) }
             val shown = host.value
             if (shown != null && reported(shown) != shown) {
@@ -332,6 +335,15 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    fun installUpdate(version: String) {
+        if (!updater.install(version)) message.value = getApplication<Application>().getString(R.string.update_allow)
+    }
+
+    fun dismissUpdate(version: String) = updater.dismiss(version)
+
+    /** The screen opened Android's install confirmation. */
+    fun confirmingUpdate() = updater.confirming()
 
     /** Opens pairing to add another host. Back returns to the current one. */
     fun addHost() = navigate(Screen.Pair)

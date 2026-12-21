@@ -10,7 +10,9 @@ import androidx.activity.viewModels
 import io.github.zhan9san.kite.ui.KiteApp
 import io.github.zhan9san.kite.ui.KiteTheme
 
-class KiteApplication : Application()
+class KiteApplication : Application() {
+    val updater by lazy { Updater(this) }
+}
 
 class MainActivity : ComponentActivity() {
     private val model: KiteViewModel by viewModels()

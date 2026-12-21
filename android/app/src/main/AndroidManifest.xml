@@ -3,6 +3,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Kite updates itself from its GitHub release: see docs/updates.md. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <!-- The phone's Tailcat key stays on the phone: no backups. -->
     <application
@@ -32,6 +35,10 @@
                 <data android:scheme="kite" android:host="pair" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".UpdateReceiver"
+            android:exported="false" />
 
         <!-- Download the QR scanner module with the app, not on first use. -->
         <meta-data

@@ -25,6 +25,7 @@ import io.github.zhan9san.kite.KiteViewModel
 import io.github.zhan9san.kite.Link
 import io.github.zhan9san.kite.R
 import io.github.zhan9san.kite.Screen
+import io.github.zhan9san.kite.UpdateState
 
 @Composable
 fun KiteTheme(content: @Composable () -> Unit) {
@@ -43,6 +44,8 @@ fun KiteApp(model: KiteViewModel, onFinish: () -> Unit) {
     val screen by model.screen.collectAsStateWithLifecycle()
     val message by model.message.collectAsStateWithLifecycle()
     val hosts by model.hosts.collectAsStateWithLifecycle()
+    val update by model.update.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(message) {
@@ -52,6 +55,13 @@ fun KiteApp(model: KiteViewModel, onFinish: () -> Unit) {
     }
 
     // Pairing goes back only when it was opened to add another host.
+    // Android's installer asks before updating; show its screen once Kite is in front.
+    LaunchedEffect(update) {
+        val confirm = update as? UpdateState.Confirm ?: return@LaunchedEffect
+        model.confirmingUpdate()
+        context.startActivity(confirm.intent)
+    }
+
     BackHandler(enabled = screen != Screen.Sessions && (screen != Screen.Pair || hosts.isNotEmpty())) {
         if (!model.back()) onFinish()
     }
