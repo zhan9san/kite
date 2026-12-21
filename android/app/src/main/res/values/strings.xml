@@ -31,6 +31,13 @@
     <string name="sessions_empty">No sessions under %1$s yet. Start one with New session.</string>
     <string name="sessions_waiting">Waiting for your Mac…</string>
     <string name="active_elsewhere">active elsewhere</string>
+    <string name="all">All</string>
+    <string name="needs_you">Needs you</string>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="previous_week">Previous 7 days</string>
+    <string name="older">Older</string>
+    <string name="show_older">Show older (%1$d)</string>
     <string name="status_running">Running</string>
     <string name="status_waiting">Waiting for you</string>
     <string name="warn_title">Open in Kite?</string>

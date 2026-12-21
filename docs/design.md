@@ -140,8 +140,9 @@ config option switches to the binary the SDK bundles.
 Claude Code already stores sessions in `~/.claude/projects`. Kite reads them
 through the SDK and keeps no copy:
 
-- **List:** `listSessions()` for folders under the root, grouped by folder,
-  each with its status: running, waiting for you, or done.
+- **List:** `listSessions()` for folders under the root, each with its
+  status: running, waiting for you, or done. The phone shows the ones waiting
+  for you first, then the rest by day, and can filter by folder.
 - **History:** `getSessionMessages()` when a session is opened on the phone.
 - **Open:** `query({ resume })`. A session is closed with `close()` after a
   period of no activity and reopened on demand.
