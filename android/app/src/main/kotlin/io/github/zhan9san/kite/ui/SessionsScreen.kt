@@ -18,6 +18,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -34,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,6 +58,7 @@ fun SessionsScreen(model: KiteViewModel) {
     val loading by model.sessionsLoading.collectAsStateWithLifecycle()
     val root by model.root.collectAsStateWithLifecycle()
     val update by model.update.collectAsStateWithLifecycle()
+    val problem by model.problem.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf(false) }
     var switcher by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<Host?>(null) }
@@ -80,7 +84,7 @@ fun SessionsScreen(model: KiteViewModel) {
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            Text(" ▾", style = MaterialTheme.typography.titleMedium)
+                            Icon(painterResource(R.drawable.ic_arrow_drop_down), contentDescription = null)
                         }
                         DropdownMenu(expanded = switcher, onDismissRequest = { switcher = false }) {
                             for (each in hosts) {
@@ -102,9 +106,8 @@ fun SessionsScreen(model: KiteViewModel) {
                     }
                 },
                 actions = {
-                    if (connection is Link.State.Failed) TextButton(onClick = { model.retry() }) { Text(stringResource(R.string.retry)) }
                     Box {
-                        TextButton(onClick = { menu = true }) { Text(stringResource(R.string.more)) }
+                        IconButton(onClick = { menu = true }) { Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.more)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(text = { Text(stringResource(R.string.refresh)) }, onClick = {
                                 menu = false
@@ -128,6 +131,7 @@ fun SessionsScreen(model: KiteViewModel) {
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
+            ConnectionBanner(connection, problem, host?.shownName.orEmpty(), onRetry = { model.retry() })
             UpdateBanner(update, onUpdate = { model.installUpdate(it) }, onDismiss = { model.dismissUpdate(it) })
             PullToRefreshBox(isRefreshing = loading, onRefresh = { model.refreshSessions() }, modifier = Modifier.weight(1f).fillMaxWidth()) {
                 val groups = sessions.groupBy { it.folder }

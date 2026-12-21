@@ -14,6 +14,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -28,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,6 +49,9 @@ fun NewSessionScreen(model: KiteViewModel, path: String) {
     val creating by model.creating.collectAsStateWithLifecycle()
     val listing = folders?.takeIf { it.path == path }
     val shown = if (path.isEmpty()) root else "$root/$path"
+    val connection by model.connection.collectAsStateWithLifecycle()
+    val problem by model.problem.collectAsStateWithLifecycle()
+    val host by model.host.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -56,7 +62,7 @@ fun NewSessionScreen(model: KiteViewModel, path: String) {
                         Text(shown, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.StartEllipsis)
                     }
                 },
-                navigationIcon = { TextButton(onClick = { model.back() }) { Text(stringResource(R.string.back)) } },
+                navigationIcon = { IconButton(onClick = { model.back() }) { Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back)) } },
             )
         },
         bottomBar = {
@@ -78,21 +84,24 @@ fun NewSessionScreen(model: KiteViewModel, path: String) {
             }
         },
     ) { padding ->
-        LazyColumn(Modifier.padding(padding).fillMaxSize()) {
-            if (path.isEmpty() && !listing?.recent.isNullOrEmpty()) {
-                item { Header(stringResource(R.string.recent)) }
-                items(listing!!.recent, key = { "recent:$it" }) { folder ->
-                    FolderRow(folder.ifEmpty { root }, git = false) { model.navigate(Screen.NewSession(folder)) }
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            ConnectionBanner(connection, problem, host?.shownName.orEmpty(), onRetry = { model.retry() })
+            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                if (path.isEmpty() && !listing?.recent.isNullOrEmpty()) {
+                    item { Header(stringResource(R.string.recent)) }
+                    items(listing!!.recent, key = { "recent:$it" }) { folder ->
+                        FolderRow(folder.ifEmpty { root }, git = false) { model.navigate(Screen.NewSession(folder)) }
+                    }
+                    item { Header(stringResource(R.string.all_folders)) }
                 }
-                item { Header(stringResource(R.string.all_folders)) }
-            }
-            if (listing == null) {
-                item { Text(stringResource(R.string.loading), modifier = Modifier.padding(16.dp)) }
-            } else if (listing.dirs.isEmpty()) {
-                item { Text(stringResource(R.string.no_folders), modifier = Modifier.padding(16.dp)) }
-            }
-            items(listing?.dirs.orEmpty(), key = { it.path }) { dir ->
-                FolderRow(dir.name, dir.git) { model.navigate(Screen.NewSession(dir.path)) }
+                if (listing == null) {
+                    item { Text(stringResource(R.string.loading), modifier = Modifier.padding(16.dp)) }
+                } else if (listing.dirs.isEmpty()) {
+                    item { Text(stringResource(R.string.no_folders), modifier = Modifier.padding(16.dp)) }
+                }
+                items(listing?.dirs.orEmpty(), key = { it.path }) { dir ->
+                    FolderRow(dir.name, dir.git) { model.navigate(Screen.NewSession(dir.path)) }
+                }
             }
         }
     }

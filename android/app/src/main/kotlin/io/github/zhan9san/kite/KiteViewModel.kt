@@ -50,6 +50,9 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
     val pairing = MutableStateFlow<PairingState>(PairingState.Idle)
     val creating = MutableStateFlow(false)
 
+    /** Why the last attempt to reach the current host failed, until it connects again. */
+    val problem = MutableStateFlow<String?>(null)
+
     /** A short message for a snackbar. */
     val message = MutableStateFlow<String?>(null)
 
@@ -60,7 +63,16 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch { link.frames.collect { onFrame(it) } }
         viewModelScope.launch {
-            link.state.collect { if (it == Link.State.Connected) onConnected() }
+            link.state.collect {
+                when (it) {
+                    Link.State.Connected -> {
+                        problem.value = null
+                        onConnected()
+                    }
+                    is Link.State.Failed -> problem.value = it.message
+                    else -> Unit
+                }
+            }
         }
     }
 
@@ -94,6 +106,8 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
             message.value = getApplication<Application>().getString(R.string.key_lost)
             return
         }
+        // A failure from before the app left the screen is stale; a new one shows again.
+        problem.value = null
         link.start(current.address, key)
     }
 
@@ -103,6 +117,7 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun reset() {
         link.stop()
+        problem.value = null
         hosts.value = store.hosts
         host.value = store.current
         sessions.value = emptyList()
