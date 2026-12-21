@@ -99,8 +99,9 @@ Type `y` at `kite pair` when it asks about the "JVM test" phone.
 
 The tailcat-kotlin jar under `android/vendor/maven` is built from a pinned
 commit by `android/tools/tailcat/build.sh`; run it only to move to a newer
-commit. CI runs it on every pull request and fails unless it builds exactly
-the committed jar, byte for byte.
+commit. CI runs it on every push to main and on pull requests that change
+`android/vendor`, `android/tools/tailcat` or `.github`, and fails unless it
+builds exactly the committed jar, byte for byte.
 
 ## Releasing
 
