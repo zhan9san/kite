@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { readdir, realpath, stat } from "node:fs/promises";
+import { homedir } from "node:os";
 import { isAbsolute, join, relative, sep } from "node:path";
 import type { SDKSessionInfo } from "@anthropic-ai/claude-agent-sdk";
 import type { Log } from "./log.ts";
+import { tilde } from "./paths.ts";
 import type { EventBody, SessionSummary, Snapshot } from "./protocol.ts";
 import { Session, type SessionDeps, type Subscriber } from "./session.ts";
 
@@ -11,8 +13,18 @@ export const RECENT_MS = 10 * 60 * 1000;
 /** How many items a snapshot carries at most. */
 export const SNAPSHOT_ITEMS = 400;
 
+/** macOS's own folders in the home folder, which hold no projects; the folder picker leaves them out. */
+const HOME_HIDDEN = new Set(["Applications", "Library", "Movies", "Music", "Pictures", "Public"]);
+/**
+ * Home folders macOS guards: looking inside one makes the Mac ask whether Kite may,
+ * while its owner is probably on the phone. The picker shows them without checking for .git.
+ */
+const HOME_GUARDED = new Set(["Desktop", "Documents", "Downloads"]);
+
 export interface ManagerDeps extends Omit<SessionDeps, "changed"> {
   root: string;
+  /** The home folder, for the picker's [HOME_HIDDEN] and [HOME_GUARDED]; the user's own by default. */
+  home?: string;
   listSessions: () => Promise<SDKSessionInfo[]>;
   idleMs: number;
   log: Log;
@@ -61,8 +73,12 @@ export class Manager {
     for (const session of this.sessions.values()) session.close();
   }
 
+  /** The root's real path. Fails while the root is missing, and finds it once it appears. */
   async root(): Promise<string> {
-    this.realRoot ??= await realpath(this.deps.root);
+    this.realRoot ??= await realpath(this.deps.root).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") throw new Error(`the root folder ${tilde(this.deps.root)} does not exist on this Mac`);
+      throw error;
+    });
     return this.realRoot;
   }
 
@@ -99,14 +115,19 @@ export class Manager {
     const root = await this.root();
     const dir = await this.resolveFolder(path);
     const entries = await readdir(dir, { withFileTypes: true });
+    const home = await realpath(this.deps.home ?? homedir()).catch(() => undefined);
+    const atHome = dir === home;
     const dirs: FolderList["dirs"] = [];
     for (const entry of entries) {
       if (entry.name.startsWith(".") || !entry.isDirectory()) continue;
+      if (atHome && HOME_HIDDEN.has(entry.name)) continue;
       const full = join(dir, entry.name);
-      const git = await stat(join(full, ".git")).then(
-        () => true,
-        () => false,
-      );
+      const git =
+        !(atHome && HOME_GUARDED.has(entry.name)) &&
+        (await stat(join(full, ".git")).then(
+          () => true,
+          () => false,
+        ));
       dirs.push({ name: entry.name, path: relative(root, full), git });
     }
     dirs.sort((a, b) => a.name.localeCompare(b.name));

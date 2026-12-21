@@ -147,9 +147,16 @@ through the SDK and keeps no copy:
 - **Open:** `query({ resume })`. A session is closed with `close()` after a
   period of no activity and reopened on demand.
 - **Rename and archive:** `renameSession()` and `archiveSession()`.
-- **New session:** the phone's New chat picks a folder under the root,
-  `~/src/github`, with recent projects first. The root is set in the daemon's
-  config, and the phone cannot go above it.
+- **New session:** the phone's New chat picks a folder under the root, with
+  recent projects first. The root is the home folder unless the daemon's
+  config sets another, and the phone cannot go above it.
+  - In the home folder, the picker leaves out macOS's own folders, such as
+    `Library` and `Pictures`. It shows `Desktop`, `Documents` and `Downloads`
+    without checking them for `.git`: macOS asks before anything looks inside
+    them, and that question would wait on the Mac while its owner is on the
+    phone.
+  - A root that does not exist does not stop the daemon. `kite status`, the
+    log and the phone say so, and sessions start once the folder appears.
 
 Claude Code does not lock a session, so the terminal and Kite could both write
 to one. When Kite does not have a session open but its transcript changed in
@@ -349,7 +356,7 @@ Paths stored for later, in the LaunchAgent and in Tailcat's command, go
 through Homebrew's `opt` links, so they survive upgrades.
 
 - **Settings:** `~/Library/Application Support/Kite/config.json`, with `root`
-  (default `~/src/github`), `idleMinutes` (default 15) and an optional
+  (default `~`), `idleMinutes` (default 15) and an optional
   `model`. Paired phones are in `devices.json` next to it, and the host ID in
   `host-id`.
 - **Logs:** `~/Library/Logs/Kite`: `kite.log`, and `approvals.log` with every

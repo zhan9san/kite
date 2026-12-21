@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import type { SDKSessionInfo } from "@anthropic-ai/claude-agent-sdk";
 import { NullLog } from "../src/log.ts";
-import { isInside, Manager, RECENT_MS } from "../src/manager.ts";
+import { isInside, Manager, type ManagerDeps, RECENT_MS } from "../src/manager.ts";
 
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), "kite-test-")));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -17,7 +17,7 @@ mkdirSync(join(root, ".hidden"), { recursive: true });
 mkdirSync(join(scratch, "outside"), { recursive: true });
 symlinkSync(join(scratch, "outside"), join(root, "escape"));
 
-function manager(sessions: SDKSessionInfo[]) {
+function manager(sessions: SDKSessionInfo[], deps: Partial<ManagerDeps> = {}) {
   return new Manager({
     root,
     idleMs: 1000,
@@ -31,6 +31,7 @@ function manager(sessions: SDKSessionInfo[]) {
     approvals: new NullLog(),
     changed: () => {},
     busy: () => {},
+    ...deps,
   });
 }
 
@@ -69,6 +70,39 @@ test("the folder picker lists visible folders and marks git repos", async () => 
   assert.deepEqual(top.recent, ["group/app", "kite"]);
   const group = await m.folders("group");
   assert.deepEqual(group.dirs, [{ name: "app", path: "group/app", git: false }]);
+});
+
+test("in the home folder, the picker leaves out macOS's own folders and doesn't look inside guarded ones", async () => {
+  const home = join(scratch, "home");
+  for (const dir of ["Desktop/.git", "Documents", "Library", "Movies", "Pictures", "code/kite/.git", "code/Library"]) {
+    mkdirSync(join(home, dir), { recursive: true });
+  }
+  const m = manager([], { root: home, home });
+  const top = await m.folders("");
+  assert.deepEqual(
+    top.dirs.map((d) => [d.name, d.git]),
+    [
+      ["code", false],
+      ["Desktop", false],
+      ["Documents", false],
+    ],
+  );
+  const code = await m.folders("code");
+  assert.deepEqual(
+    code.dirs.map((d) => [d.name, d.git]),
+    [
+      ["kite", true],
+      ["Library", false],
+    ],
+  );
+});
+
+test("a missing root fails with its name, and is found once it appears", async () => {
+  const later = join(scratch, "later");
+  const m = manager([], { root: later });
+  await assert.rejects(m.list(), /the root folder .*later does not exist on this Mac/);
+  mkdirSync(later);
+  assert.deepEqual(await m.list(), []);
 });
 
 test("sessions outside the root are hidden, and recent outside changes are flagged", async () => {
