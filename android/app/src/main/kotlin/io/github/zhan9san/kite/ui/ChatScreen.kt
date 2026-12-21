@@ -30,6 +30,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -49,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -69,12 +73,14 @@ fun ChatScreen(model: KiteViewModel) {
     val chat by model.chat.collectAsStateWithLifecycle()
     val connection by model.connection.collectAsStateWithLifecycle()
     val root by model.root.collectAsStateWithLifecycle()
+    val problem by model.problem.collectAsStateWithLifecycle()
+    val host by model.host.collectAsStateWithLifecycle()
     val state = chat
 
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { TextButton(onClick = { model.back() }) { Text(stringResource(R.string.back)) } },
+                navigationIcon = { IconButton(onClick = { model.back() }) { Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back)) } },
                 title = {
                     Column {
                         Text(state?.session?.title ?: stringResource(R.string.loading), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -85,7 +91,11 @@ fun ChatScreen(model: KiteViewModel) {
                     }
                 },
                 actions = {
-                    if (state?.running == true) TextButton(onClick = { model.stop() }) { Text(stringResource(R.string.stop), color = MaterialTheme.colorScheme.error) }
+                    if (state?.running == true) {
+                        IconButton(onClick = { model.stop() }) {
+                            Icon(painterResource(R.drawable.ic_stop), stringResource(R.string.stop), tint = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 },
             )
         },
@@ -98,10 +108,13 @@ fun ChatScreen(model: KiteViewModel) {
             }
         },
     ) { padding ->
-        if (state == null) {
-            Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        } else {
-            Messages(state, Modifier.padding(padding))
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            ConnectionBanner(connection, problem, host?.shownName.orEmpty(), onRetry = { model.retry() })
+            if (state == null) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            } else {
+                Messages(state, Modifier.weight(1f))
+            }
         }
     }
 }
@@ -316,13 +329,14 @@ private fun InputBar(enabled: Boolean, onSend: (String) -> Unit) {
                 maxLines = 6,
                 modifier = Modifier.weight(1f),
             )
-            Button(
+            FilledIconButton(
                 onClick = {
                     onSend(text.trim())
                     text = ""
                 },
                 enabled = enabled && text.isNotBlank(),
-            ) { Text(stringResource(R.string.send)) }
+                modifier = Modifier.size(56.dp),
+            ) { Icon(painterResource(R.drawable.ic_send), stringResource(R.string.send)) }
         }
     }
 }

@@ -77,13 +77,12 @@ fun KiteApp(model: KiteViewModel, onFinish: () -> Unit) {
     }
 }
 
-/** "Connected", "Connecting…" or why it is offline. */
+/** "Connected", "Connecting…" or "Offline"; [ConnectionBanner] says why. */
 @Composable
 fun connectionLabel(state: Link.State): String = when (state) {
     Link.State.Connected -> stringResource(R.string.connected)
     Link.State.Connecting -> stringResource(R.string.connecting)
-    Link.State.Offline -> stringResource(R.string.offline)
-    is Link.State.Failed -> stringResource(R.string.offline_because, state.message)
+    Link.State.Offline, is Link.State.Failed -> stringResource(R.string.offline)
 }
 
 /** "5 minutes ago", in the phone's language. */

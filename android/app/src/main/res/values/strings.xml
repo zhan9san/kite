@@ -19,11 +19,13 @@
     <string name="connected">Connected</string>
     <string name="connecting">Connecting…</string>
     <string name="offline">Offline</string>
-    <string name="offline_because">Offline: %1$s</string>
+    <string name="cant_reach">Can\'t reach %1$s. Make sure the Mac is awake, online and running Kite.</string>
+    <string name="details">Details</string>
+    <string name="hide_details">Hide details</string>
     <string name="retry">Retry</string>
 
     <!-- Sessions -->
-    <string name="more">More</string>
+    <string name="more">More options</string>
     <string name="refresh">Refresh</string>
     <string name="new_session">New session</string>
     <string name="sessions_empty">No sessions under %1$s yet. Start one with New session.</string>
