@@ -148,8 +148,8 @@ through the SDK and keeps no copy:
   period of no activity and reopened on demand.
 - **Rename and archive:** `renameSession()` and `archiveSession()`.
 - **New session:** the phone's New chat picks a folder under the root,
-  `~/src/github`, with recent projects first. The root is set in the daemon's config, and the
-  phone cannot go above it.
+  `~/src/github`, with recent projects first. The root is set in the daemon's
+  config, and the phone cannot go above it.
 
 Claude Code does not lock a session, so the terminal and Kite could both write
 to one. When Kite does not have a session open but its transcript changed in
