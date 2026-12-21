@@ -41,7 +41,7 @@ sdkmanager --sdk_root="$ANDROID_HOME" "cmdline-tools;latest" \
 cd ~/src/github && gh repo clone zhan9san/kite && cd kite
 (cd daemon && npm install --omit=optional && npm run check && npm test)
 (cd android && JAVA_HOME=$(/usr/libexec/java_home -v 21) \
-  ./gradlew :app:testDebugUnitTest)
+  ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug)
 ```
 
 - Gradle needs JDK 21, so the commands set `JAVA_HOME` themselves: a version
@@ -121,6 +121,8 @@ Homebrew installs npm packages only once they are a day old.
 - Each change goes on its own branch with a pull request, merged once CI
   passes.
 - CI runs on pull requests only, on GitHub-hosted Ubuntu runners: the
-  daemon's checks and tests, and the app's build and unit tests.
+  daemon's checks and tests, and the app's build, unit tests and lint. Lint
+  errors fail the build, for example a call that needs a newer Android than
+  `minSdk`; its warnings do not.
 - Signing keys, Firebase files and `local.properties` are ignored by
   `.gitignore` and must never be committed.
