@@ -34,6 +34,7 @@ test("tailcat serve never gets an empty allow list", () => {
     "--key=kite",
     "--json",
     "--full-address",
+    "--log",
     "--allow=none",
     "--",
     "kite",

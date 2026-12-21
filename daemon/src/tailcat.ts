@@ -48,9 +48,13 @@ export interface ServerOptions {
   restart: boolean;
 }
 
-/** Builds the `tailcat serve` arguments. Never passes an empty --allow, which Tailcat reads as "anyone". */
+/**
+ * Builds the `tailcat serve` arguments. Never passes an empty --allow, which
+ * Tailcat reads as "anyone". --log puts each phone that connects or is
+ * refused, and whether it came directly or through a relay, in kite.log.
+ */
 export function serveArgs(options: Pick<ServerOptions, "key" | "allow" | "command">): string[] {
-  const args = ["serve", `--key=${options.key}`, "--json", "--full-address"];
+  const args = ["serve", `--key=${options.key}`, "--json", "--full-address", "--log"];
   if (options.allow !== undefined) args.push(`--allow=${options.allow.length ? options.allow.join(",") : "none"}`);
   return [...args, "--", ...options.command];
 }
