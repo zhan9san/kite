@@ -92,6 +92,10 @@ not in a public issue.
 
 [MIT](LICENSE)
 
+Kite uses your own Claude Code sign-in, under
+[Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance). It is
+an independent project, not made by Anthropic.
+
 [sessions]: https://github.com/user-attachments/assets/c6144cfc-8bd7-42e5-9c8f-8fad0c2ba396
 [chat]: https://github.com/user-attachments/assets/c0e83b79-9c85-4c63-a71a-ac9b6b0ba424
 [approval]: https://github.com/user-attachments/assets/bbc2fa22-3fb2-4af5-a4d1-d9b39e5a8898
