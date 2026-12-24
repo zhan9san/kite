@@ -545,6 +545,9 @@ export class PhoneLink {
       case "send":
         await manager.send(session(), text());
         return {};
+      case "picture":
+        if (typeof p.picture !== "string") throw new Error("picture is required");
+        return await manager.picture(session(), p.picture, typeof p.offset === "number" ? p.offset : 0);
       case "stop":
         await manager.interrupt(session());
         return {};

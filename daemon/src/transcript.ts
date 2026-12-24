@@ -1,4 +1,5 @@
-import type { EventBody, Item } from "./protocol.ts";
+import { pictureOf } from "./pictures.ts";
+import type { EventBody, Item, Picture } from "./protocol.ts";
 
 /** Longest tool output or detail kept for the phone. */
 export const MAX_OUTPUT = 4000;
@@ -111,6 +112,12 @@ export class Transcript {
   /** Set when you pressed Stop, so the turn's end is not shown as a failure. */
   stopRequested = false;
   private readonly index = new Map<string, number>();
+  private readonly keep: (id: string, data: Buffer) => void;
+
+  /** `keep` is given the bytes of each picture; items carry only its ID, type and size. */
+  constructor(keep: (id: string, data: Buffer) => void = () => {}) {
+    this.keep = keep;
+  }
 
   /** Adds or replaces an item, returning the event that tells the phone. */
   put(item: Item): EventBody {
@@ -242,6 +249,19 @@ export class Transcript {
     return events;
   }
 
+  /** The pictures among a message's blocks, whose bytes go to `keep`. */
+  private pictures(owner: string, content: unknown): { pictures?: Picture[] } {
+    if (!Array.isArray(content)) return {};
+    const pictures: Picture[] = [];
+    content.forEach((block: Json, i) => {
+      const found = pictureOf(block, `${owner}:${i}`);
+      if (!found) return;
+      this.keep(found.picture.id, found.data);
+      pictures.push(found.picture);
+    });
+    return pictures.length > 0 ? { pictures } : {};
+  }
+
   private userContent(uuid: string, content: unknown, live: boolean): EventBody[] {
     const events: EventBody[] = [];
     const texts: string[] = [];
@@ -255,7 +275,12 @@ export class Transcript {
           const tool = id ? this.get(id) : undefined;
           if (tool?.kind === "tool") {
             events.push(
-              this.put({ ...tool, status: block.is_error ? "error" : "done", output: clip(resultText(block.content)) }),
+              this.put({
+                ...tool,
+                status: block.is_error ? "error" : "done",
+                output: clip(resultText(block.content)),
+                ...this.pictures(tool.id, block.content),
+              }),
             );
           }
         }
@@ -266,7 +291,7 @@ export class Transcript {
       const shown = classifyUserText(text);
       // Live prompts are added when sent, so a live user entry is not shown again.
       if (shown.kind === "user") {
-        if (!live) events.push(this.put({ kind: "user", id: uuid, text: shown.text }));
+        if (!live) events.push(this.put({ kind: "user", id: uuid, text: shown.text, ...this.pictures(uuid, content) }));
       } else if (shown.kind === "notice") {
         events.push(this.put({ kind: "notice", id: uuid, text: shown.text, level: "info" }));
       }

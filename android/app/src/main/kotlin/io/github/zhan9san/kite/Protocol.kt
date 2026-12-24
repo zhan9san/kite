@@ -28,6 +28,13 @@ data class Frame(
     val body: JsonElement? = null,
 )
 
+/** A picture in a chat; its bytes are fetched with `picture`. [size] is in bytes. */
+@Serializable
+data class Picture(val id: String, val type: String = "", val size: Long)
+
+@Serializable
+data class PicturePiece(val size: Long, val data: String)
+
 /** One entry in a chat. `kind` is user, text, tool or notice. */
 @Serializable
 data class Item(
@@ -42,6 +49,7 @@ data class Item(
     val level: String? = null,
     /** Claude's own words for a tool call, such as "Show working tree status"; older daemons leave it out. */
     val description: String? = null,
+    val pictures: List<Picture> = emptyList(),
 ) {
     /** A tool call without a result yet. */
     val running get() = kind == "tool" && status != "done" && status != "error"

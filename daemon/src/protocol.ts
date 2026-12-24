@@ -16,9 +16,18 @@ export interface Frame {
 
 export type Status = "idle" | "running" | "waiting";
 
+/** A picture in a chat. The phone fetches its bytes with `picture` when it comes into view. */
+export interface Picture {
+  id: string;
+  /** Its media type, such as "image/png". */
+  type: string;
+  /** In bytes. */
+  size: number;
+}
+
 /** One entry in a chat, as the phone draws it. */
 export type Item =
-  | { kind: "user"; id: string; text: string }
+  | { kind: "user"; id: string; text: string; pictures?: Picture[] }
   | { kind: "text"; id: string; text: string }
   | {
       kind: "tool";
@@ -30,6 +39,7 @@ export type Item =
       description?: string;
       status: "running" | "done" | "error";
       output?: string;
+      pictures?: Picture[];
     }
   | { kind: "notice"; id: string; text: string; level: "info" | "error" };
 
