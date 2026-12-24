@@ -66,6 +66,18 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: node dist/cli.js version
+      # What the Release workflow ships: the packed daemon runs with only the Agent SDK added.
+      - name: Check the Homebrew package
+        run: |
+          node scripts/package.mjs "$RUNNER_TEMP/kite-daemon.tar.gz"
+          node scripts/formula.mjs "$RUNNER_TEMP/kite-daemon.tar.gz" https://example.com/kite-daemon.tar.gz > "$RUNNER_TEMP/kite.rb"
+          ruby -c "$RUNNER_TEMP/kite.rb"
+          tar -xzf "$RUNNER_TEMP/kite-daemon.tar.gz" -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/kite-daemon"
+          mkdir -p node_modules/@anthropic-ai
+          cp -R "$GITHUB_WORKSPACE/daemon/node_modules/@anthropic-ai/claude-agent-sdk" node_modules/@anthropic-ai/
+          node dist/cli.js version
+          node --input-type=module -e 'await import("qrcode"); await import("@anthropic-ai/claude-agent-sdk")'
 
   android:
     name: Android

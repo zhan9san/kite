@@ -1,7 +1,7 @@
 name: Release
 
-# Pushing a version tag, such as v0.2.0, builds kite.apk, publishes the GitHub
-# release and points the Homebrew formula at the tag. To run it again for an
+# Pushing a version tag, such as v0.2.0, builds kite.apk and the daemon,
+# publishes the GitHub release and updates the Homebrew formula. To run it again for an
 # existing tag, start it from the Actions tab with that tag.
 on:
   push:
@@ -69,6 +69,22 @@ jobs:
           "$apksigner" verify --print-certs "$RUNNER_TEMP/kite.apk" | tee "$RUNNER_TEMP/certs.txt"
           grep -q "certificate SHA-256 digest: $CERT_SHA256" "$RUNNER_TEMP/certs.txt" \
             || { echo "::error::kite.apk is not signed with the release key"; exit 1; }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build kite-daemon.tar.gz and its formula
+        working-directory: daemon
+        run: |
+          npm ci --omit=optional  # also builds dist through prepare
+          node scripts/package.mjs "$RUNNER_TEMP/kite-daemon.tar.gz"
+          node scripts/formula.mjs "$RUNNER_TEMP/kite-daemon.tar.gz" \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/kite-daemon.tar.gz" \
+            > "$RUNNER_TEMP/kite.rb"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: formula
+          path: ${{ runner.temp }}/kite.rb
+          overwrite: true  # when the job is run again
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -85,9 +101,9 @@ jobs:
           EOF
           )
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$RUNNER_TEMP/kite.apk" --clobber
+            gh release upload "$TAG" "$RUNNER_TEMP/kite.apk" "$RUNNER_TEMP/kite-daemon.tar.gz" --clobber
           else
-            gh release create "$TAG" "$RUNNER_TEMP/kite.apk" --verify-tag --title "Kite $VERSION" \
+            gh release create "$TAG" "$RUNNER_TEMP/kite.apk" "$RUNNER_TEMP/kite-daemon.tar.gz" --verify-tag --title "Kite $VERSION" \
               --notes "$notes" --generate-notes
           fi
 
@@ -103,17 +119,15 @@ jobs:
           repository: zhan9san/homebrew-tap
           ssh-key: ${{ secrets.TAP_DEPLOY_KEY }}
           path: tap
-      - name: Point Formula/kite.rb at the tag
+      - uses: actions/download-artifact@v8
+        with:
+          name: formula
+      - name: Update Formula/kite.rb
         working-directory: tap
         run: |
-          url="https://github.com/zhan9san/kite/archive/refs/tags/$TAG.tar.gz"
-          sha=$(curl -fsSL --retry 3 "$url" | sha256sum | cut -d' ' -f1)
-          # The formula's own url and sha256 are the only ones indented by two spaces.
-          sed -i -E "s|^  url \"[^\"]+\"$|  url \"$url\"|; s|^  sha256 \"[0-9a-f]{64}\"$|  sha256 \"$sha\"|" Formula/kite.rb
-          grep -q "^  url \"$url\"$" Formula/kite.rb && grep -q "^  sha256 \"$sha\"$" Formula/kite.rb \
-            || { echo "::error::could not update Formula/kite.rb"; exit 1; }
+          cp ../kite.rb Formula/kite.rb
           if git diff --quiet; then
-            echo "Formula/kite.rb already points at $TAG"
+            echo "Formula/kite.rb is already up to date"
             exit 0
           fi
           git config user.name "github-actions[bot]"
