@@ -348,6 +348,8 @@ Kotlin with Jetpack Compose.
   kept for 30 seconds after it leaves. The app pings every 20 seconds and
   reconnects with backoff; the daemon drops a phone it has not heard from in
   70 seconds, since a phone that loses its network sends no goodbye.
+  [Connection health](connection-health.md) proposes noticing a dead
+  connection sooner and showing its state.
 - **Pairing:** Google Play services' code scanner reads the QR code, so the
   app needs no camera permission. The link can also be pasted or opened.
 - **Install:** sideloaded from `kite.apk` on the GitHub release, package
