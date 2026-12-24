@@ -42,7 +42,7 @@ when something is worth knowing:
 
 - **Connection:** direct or relay
 - **Latency:** the last ping's round trip
-- **Phone network:** Wi-Fi, cellular, VPN or none
+- **Phone network:** Wi-Fi, cellular or none
 - **Last reply from Mac:** how long ago
 
 **Details** in the "Can't reach" banner keeps the raw error, and adds the last
@@ -99,6 +99,4 @@ daemon can recognize, and is a separate change.
 - Are 300 ms for slow and 5 seconds for dead right on a relay? They are first
   guesses, to adjust once the app shows real numbers.
 - How often do chats run over a relay rather than directly?
-- How much do VPN or proxy apps that capture all traffic, on the Mac or the
-  phone, add to the timeouts? They can block direct paths and slow the relay.
 - How much battery do the fast pings use on cellular?
