@@ -2,6 +2,7 @@ package io.github.zhan9san.kite
 
 import android.app.Application
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -37,8 +38,11 @@ sealed interface PairingState {
 
 class KiteViewModel(app: Application) : AndroidViewModel(app) {
     private val store = Store(app)
-    private val link = Link(viewModelScope)
+    private val link = Link(viewModelScope, clock = SystemClock::elapsedRealtime, working = ::working)
     val connection: StateFlow<Link.State> = link.state
+    val health: StateFlow<Health> = link.health
+    private val phoneNetwork = PhoneNetwork(app) { link.networkChanged() }
+    val network: StateFlow<NetworkKind> = phoneNetwork.kind
     private val updater = (app as KiteApplication).updater
     val update: StateFlow<UpdateState> = updater.state
 
@@ -76,7 +80,7 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
     val creating = MutableStateFlow(false)
 
     /** Why the last attempt to reach the current host failed, until it connects again. */
-    val problem = MutableStateFlow<String?>(null)
+    val problem = MutableStateFlow<Link.State.Failed?>(null)
 
     /** A short message for a snackbar. */
     val message = MutableStateFlow<String?>(null)
@@ -95,12 +99,17 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
                         problem.value = null
                         onConnected()
                     }
-                    is Link.State.Failed -> problem.value = it.message
+                    is Link.State.Failed -> problem.value = it
                     else -> Unit
                 }
             }
         }
     }
+
+    override fun onCleared() = phoneNetwork.close()
+
+    /** Whether Claude is working in the open chat, so its Mac should be sending something. */
+    private fun working(): Boolean = chat.value?.status == "running"
 
     /** The app came to the screen or left it. The connection lingers briefly after leaving. */
     fun foreground(visible: Boolean) {

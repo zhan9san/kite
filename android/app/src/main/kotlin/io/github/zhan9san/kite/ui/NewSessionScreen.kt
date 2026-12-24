@@ -48,9 +48,6 @@ fun NewSessionScreen(model: KiteViewModel, path: String) {
     var text by remember(path) { mutableStateOf("") }
     val creating by model.creating.collectAsStateWithLifecycle()
     val listing = folders?.takeIf { it.path == path }
-    val connection by model.connection.collectAsStateWithLifecycle()
-    val problem by model.problem.collectAsStateWithLifecycle()
-    val host by model.host.collectAsStateWithLifecycle()
     val name = projectName(path, root)
     val lastUsed = remember(sessions) { sessions.groupBy { it.folder }.mapValues { (_, list) -> list.maxOf { it.updated } } }
 
@@ -70,7 +67,7 @@ fun NewSessionScreen(model: KiteViewModel, path: String) {
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            ConnectionBanner(connection, problem, host?.shownName.orEmpty(), onRetry = { model.retry() })
+            ConnectionBanner(model)
             LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                 val recent = listing?.recent.orEmpty()
                 if (path.isEmpty() && recent.isNotEmpty()) {
