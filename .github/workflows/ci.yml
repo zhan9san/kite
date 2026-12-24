@@ -73,7 +73,7 @@ jobs:
     name: Homebrew install
     needs: changes
     if: needs.changes.outputs.daemon == 'true'
-    runs-on: macos-15-intel
+    runs-on: macos-latest
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
       HOMEBREW_NO_INSTALL_CLEANUP: 1
@@ -99,7 +99,6 @@ jobs:
           ARCHIVE: ${{ steps.pack.outputs.archive }}
         run: |
           brew tap zhan9san/tap
-          git -C "$(brew --repository zhan9san/tap)" switch kite-prebuilt  # TEMPORARY
           node daemon/scripts/formula.mjs "$(brew --repository zhan9san/tap)/Formula/kite.rb" "$ARCHIVE" "file://$ARCHIVE"
           brew install zhan9san/tap/kite
       - run: .github/scripts/check-install.sh "${{ steps.pack.outputs.version }}"
