@@ -9,13 +9,11 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -234,8 +232,14 @@ class Link(
         line?.close()
         line = null
         pulse = null
+        failPending()
         _state.value = State.Offline
         _health.value = Health()
+    }
+
+    private fun failPending() {
+        for (waiting in pending.values) waiting.completeExceptionally(IOException("Disconnected from your Mac"))
+        pending.clear()
     }
 
     /** Skips the wait after a failure. */
@@ -282,24 +286,18 @@ class Link(
         while (currentCoroutineContext().isActive) {
             _state.value = State.Connecting
             var opened: Line? = null
-            var silent = false
+            var current: Pulse? = null
             try {
                 opened = open(address, key)
                 val beat = Pulse(clock())
+                current = beat
                 line = opened
                 pulse = beat
                 failures = 0
                 _health.value = Health(heardAt = beat.heardAt)
                 _state.value = State.Connected
                 coroutineScope {
-                    val watchdog = launch {
-                        watch(opened, beat)
-                        // Set before closing, which can end the read with an error of its own first.
-                        silent = true
-                        // Closing also ends a read or write that is stuck on the dead connection.
-                        opened.close()
-                        throw IOException("silent")
-                    }
+                    val watchdog = launch { watch(opened, beat) }
                     try {
                         opened.readLines(onData = { beat.heard(clock()) }) { text ->
                             dispatch(text)
@@ -309,11 +307,12 @@ class Link(
                         watchdog.cancel()
                     }
                 }
-            } catch (error: CancellationException) {
-                throw error
             } catch (error: Exception) {
+                // Interrupting a read or write that is stuck on a dead connection also ends in a
+                // CancellationException, so only the job itself says whether to stop trying.
+                currentCoroutineContext().ensureActive()
                 _state.value = when {
-                    silent -> State.Failed("No reply from the Mac", Stage.Ping)
+                    current?.dead == true -> State.Failed("No reply from the Mac", Stage.Ping)
                     else -> State.Failed(error.message ?: error.javaClass.simpleName, if (opened == null) Stage.Connecting else Stage.Open)
                 }
             } finally {
@@ -323,8 +322,7 @@ class Link(
                     line = null
                     pulse = null
                     _health.update { it.copy(lateSeconds = null) }
-                    for (waiting in pending.values) waiting.completeExceptionally(IOException("Disconnected from your Mac"))
-                    pending.clear()
+                    failPending()
                 }
             }
             failures += 1
@@ -332,7 +330,7 @@ class Link(
         }
     }
 
-    /** Pings [opened] when [beat] says so, keeps [health] current, and returns once the Mac is silent for too long. */
+    /** Pings [opened] when [beat] says so, keeps [health] current, and fails once the Mac is silent for too long. */
     private suspend fun watch(opened: Line, beat: Pulse): Unit = coroutineScope {
         // Apart from the steps, so a slow answer about the path cannot hold them up.
         launch {
@@ -349,8 +347,9 @@ class Link(
             val busy = working() || pending.size > pings.size
             when (beat.step(clock(), busy)) {
                 Pulse.Step.Dead -> {
-                    coroutineContext.cancelChildren()
-                    return@coroutineScope
+                    // Also ends a read or write that is stuck on the dead connection.
+                    opened.close()
+                    throw IOException("No reply from the Mac")
                 }
                 Pulse.Step.Ping -> pings += launch { ping() }
                 Pulse.Step.Wait -> Unit

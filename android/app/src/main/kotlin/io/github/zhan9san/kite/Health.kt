@@ -51,6 +51,11 @@ class Pulse(now: Long) {
     private var waitingSince: Long? = null
     private var steppedAt = now
 
+    /** Whether the Mac was given up on. */
+    @get:Synchronized
+    var dead = false
+        private set
+
     /** Anything from the Mac counts as an answer, so a long reply ahead of the ping's does not end the connection. */
     @Synchronized
     fun heard(now: Long) {
@@ -74,7 +79,10 @@ class Pulse(now: Long) {
         }
         steppedAt = now
         val waiting = waitingSince
-        if (waiting != null && now - waiting >= DEAD_MILLIS) return Step.Dead
+        if (waiting != null && now - waiting >= DEAD_MILLIS) {
+            dead = true
+            return Step.Dead
+        }
         val pinged = pingedAt
         val due = when {
             pinged == null -> true

@@ -2,12 +2,16 @@ package io.github.zhan9san.kite
 
 import io.tailcat.NodePrivateKey
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
@@ -92,6 +96,52 @@ class LinkTest {
         delay(2_000)
         assertEquals(Link.State.Connected, link.state.value)
         assertEquals(2, lines.size)
+    }
+
+    /** A vanished Mac as Tailcat sees it: reads and writes block their threads until interrupted. */
+    private class StuckLine : Line {
+        override suspend fun send(line: String) = block()
+        override suspend fun readLines(onData: () -> Unit, onLine: suspend (String) -> Boolean) = block()
+        override suspend fun path() = Path.Relay
+        override suspend fun networkChanged() = Unit
+        override fun close() = Unit
+
+        private suspend fun block() = runInterruptible(Dispatchers.IO) { CountDownLatch(1).await() }
+    }
+
+    @Test
+    fun interruptingAStuckConnectionStillReconnects() = runTest {
+        val opened = mutableListOf<Line>()
+        val link = Link(backgroundScope, clock = { currentTime }, working = { true }) { _, _ ->
+            (if (opened.isEmpty()) StuckLine() else FakeLine(this, 50)).also { opened += it }
+        }
+        link.start("mac", key)
+        val seen = mutableSetOf<Link.State>()
+        // Virtual time does not wait for the interrupted threads, so each step gives them a moment.
+        while (opened.size < 2 && currentTime < 60_000) {
+            delay(100)
+            Thread.sleep(2)
+            seen += link.state.value
+        }
+        delay(500)
+        assertTrue(Link.State.Failed("No reply from the Mac", Link.Stage.Ping) in seen)
+        assertEquals(Link.State.Connected, link.state.value)
+        assertEquals(2, opened.size)
+    }
+
+    @Test
+    fun stoppingFailsTheCallsStillWaiting() = runTest {
+        val lines = mutableListOf<FakeLine>()
+        val link = link(lines)
+        link.start("mac", key)
+        delay(1_500)
+        lines.single().answers = false
+        val call = backgroundScope.async { runCatching { link.call("sessions") } }
+        delay(100)
+        link.stop()
+        delay(100)
+        assertTrue(call.isCompleted)
+        assertTrue(call.await().exceptionOrNull() is IOException)
     }
 
     @Test
