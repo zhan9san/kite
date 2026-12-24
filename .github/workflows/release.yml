@@ -1,7 +1,8 @@
 name: Release
 
 # Pushing a version tag, such as v0.2.0, builds kite.apk and the daemon,
-# publishes the GitHub release and updates the Homebrew formula. To run it again for an
+# publishes the GitHub release, updates the Homebrew formula and checks that
+# brew install works. To run it again for an
 # existing tag, start it from the Actions tab with that tag.
 on:
   push:
@@ -72,19 +73,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Build kite-daemon.tar.gz and its formula
+      - name: Build kite-daemon.tar.gz
         working-directory: daemon
         run: |
           npm ci --omit=optional  # also builds dist through prepare
           node scripts/package.mjs "$RUNNER_TEMP/kite-daemon.tar.gz"
-          node scripts/formula.mjs "$RUNNER_TEMP/kite-daemon.tar.gz" \
-            "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/kite-daemon.tar.gz" \
-            > "$RUNNER_TEMP/kite.rb"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: formula
-          path: ${{ runner.temp }}/kite.rb
-          overwrite: true  # when the job is run again
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -116,21 +109,51 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: refs/tags/${{ env.TAG }}
+          path: kite
+      - uses: actions/checkout@v7
+        with:
           repository: zhan9san/homebrew-tap
           ssh-key: ${{ secrets.TAP_DEPLOY_KEY }}
           path: tap
-      - uses: actions/download-artifact@v8
+      - uses: actions/setup-node@v7
         with:
-          name: formula
-      - name: Update Formula/kite.rb
-        working-directory: tap
+          node-version: 24
+      - name: Point Formula/kite.rb at the release
         run: |
-          cp ../kite.rb Formula/kite.rb
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/kite-daemon.tar.gz"
+          curl -fsSL --retry 5 --retry-all-errors -o kite-daemon.tar.gz "$url"
+          node kite/daemon/scripts/formula.mjs tap/Formula/kite.rb kite-daemon.tar.gz "$url"
+          cd tap
           if git diff --quiet; then
-            echo "Formula/kite.rb is already up to date"
+            echo "Formula/kite.rb already points at $TAG"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "kite $VERSION"
           git push
+
+  install:
+    name: brew install (${{ matrix.mac }})
+    needs: [app, homebrew]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mac: Apple silicon
+            runner: macos-latest
+          # Homebrew has no prebuilt Tailcat for Intel, so this one compiles it.
+          # Remove it when Homebrew ends Intel support, in September 2027.
+          - mac: Intel
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    # An Intel failure is worth a look, but does not fail the release.
+    continue-on-error: ${{ matrix.mac == 'Intel' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - run: brew install zhan9san/tap/kite
+      - run: .github/scripts/check-install.sh "${{ needs.app.outputs.version }}"

@@ -110,25 +110,41 @@ builds exactly the committed jar, byte for byte.
 1. In `daemon/`, run `npm version 0.2.0 --no-git-tag-version` and merge it.
 2. On a `main` that matches `origin/main`, with a clean tree:
    `git tag -a v0.2.0 -m "Kite 0.2.0" && git push origin v0.2.0`.
-3. The Release workflow builds `kite.apk` signed with the
-   [release key](keys.md#release-key), publishes the GitHub release and points
-   `Formula/kite.rb` in `zhan9san/homebrew-tap` at the tag. To rerun it for
-   an existing tag, start it from the Actions tab.
+3. The Release workflow builds `kite.apk`, signed with the
+   [release key](keys.md#release-key), and `kite-daemon.tar.gz`, and publishes
+   both on the GitHub release. It then updates `Formula/kite.rb` in
+   `zhan9san/homebrew-tap` and runs `brew install` on an Apple silicon and an
+   Intel Mac. An Intel failure does not fail the release. To rerun it for an
+   existing tag after v0.2.6, start it from the Actions tab.
 4. `brew update && brew upgrade kite && kite restart`, then
    tap **Update** in Kite on the phone. A phone sees a release only once its
    Mac runs it; see [Updates](updates.md).
 
-The formula bundles Node.js 24 as its `node` resource; move it to a newer
-24.x with the checksums in `https://nodejs.org/dist/<version>/SHASUMS256.txt`.
-Homebrew installs npm packages only once they are a day old.
+The formula only downloads and copies files; it runs no npm and compiles
+nothing of Kite's:
+
+- **Kite:** `kite-daemon.tar.gz`, packed by `daemon/scripts/package.mjs`. It
+  holds the built daemon and the packages that draw the QR code.
+- **Agent SDK:** from npm's registry, since Anthropic's license applies to it
+  and not Kite's. `daemon/scripts/formula.mjs` takes its version from
+  `package.json` and checks it against `package-lock.json`.
+- **Node.js 24:** the formula's `node` resource. No release changes it: move
+  it to a newer 24.x in the tap, with the checksums in
+  `https://nodejs.org/dist/<version>/SHASUMS256.txt`.
+
+The formula lives only in the tap. A release changes its URLs and checksums
+for Kite and the SDK, and nothing else, so a change to which files Kite ships
+needs a matching change there first.
 
 ## Workflow
 
 - Each change goes on its own branch with a pull request, merged once CI
   passes.
-- CI runs on pull requests only, on GitHub-hosted Ubuntu runners: the
+- CI runs on pull requests and on main, on GitHub-hosted runners: the
   daemon's checks and tests, and the app's build, unit tests and lint. Lint
   errors fail the build, for example a call that needs a newer Android than
   `minSdk`; its warnings do not.
+- When the daemon or a workflow changes, CI also installs that build with the
+  tap's formula on an Apple silicon Mac and starts the daemon.
 - Signing keys, Firebase files and `local.properties` are ignored by
   `.gitignore` and must never be committed.

@@ -2,7 +2,8 @@
 //
 // The archive holds dist/, package.json, Kite's license and the few MIT
 // packages that draw the pairing QR code. The Agent SDK is not in it: its
-// license is Anthropic's, so the formula downloads it from npm's registry.
+// license is Anthropic's, so the formula in zhan9san/homebrew-tap downloads it
+// from npm's registry.
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
