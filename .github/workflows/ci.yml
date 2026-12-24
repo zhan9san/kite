@@ -67,6 +67,42 @@ jobs:
       - run: npm test
       - run: node dist/cli.js version
 
+  # Installs this build with the tap's own formula, as the next release will.
+  # A change to the files Kite ships needs a matching change to that formula.
+  homebrew:
+    name: Homebrew install
+    needs: changes
+    if: needs.changes.outputs.daemon == 'true'
+    runs-on: macos-latest
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build and pack the daemon
+        id: pack
+        working-directory: daemon
+        run: |
+          npm ci --omit=optional  # also builds dist through prepare
+          version=$(jq -r .version package.json)
+          # Homebrew reads the version from the folder, as it does from a release's URL.
+          archive="$RUNNER_TEMP/v$version/kite-daemon.tar.gz"
+          mkdir -p "$(dirname "$archive")"
+          node scripts/package.mjs "$archive"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+      - name: Install it with the tap's formula
+        env:
+          ARCHIVE: ${{ steps.pack.outputs.archive }}
+        run: |
+          brew tap zhan9san/tap
+          node daemon/scripts/formula.mjs "$(brew --repository zhan9san/tap)/Formula/kite.rb" "$ARCHIVE" "file://$ARCHIVE"
+          brew install zhan9san/tap/kite
+      - run: .github/scripts/check-install.sh "${{ steps.pack.outputs.version }}"
+
   android:
     name: Android
     needs: changes

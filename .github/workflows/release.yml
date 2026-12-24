@@ -1,7 +1,8 @@
 name: Release
 
-# Pushing a version tag, such as v0.2.0, builds kite.apk, publishes the GitHub
-# release and points the Homebrew formula at the tag. To run it again for an
+# Pushing a version tag, such as v0.2.0, builds kite.apk and the daemon,
+# publishes the GitHub release, updates the Homebrew formula and checks that
+# brew install works. To run it again for an
 # existing tag, start it from the Actions tab with that tag.
 on:
   push:
@@ -69,6 +70,14 @@ jobs:
           "$apksigner" verify --print-certs "$RUNNER_TEMP/kite.apk" | tee "$RUNNER_TEMP/certs.txt"
           grep -q "certificate SHA-256 digest: $CERT_SHA256" "$RUNNER_TEMP/certs.txt" \
             || { echo "::error::kite.apk is not signed with the release key"; exit 1; }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build kite-daemon.tar.gz
+        working-directory: daemon
+        run: |
+          npm ci --omit=optional  # also builds dist through prepare
+          node scripts/package.mjs "$RUNNER_TEMP/kite-daemon.tar.gz"
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -85,9 +94,9 @@ jobs:
           EOF
           )
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$RUNNER_TEMP/kite.apk" --clobber
+            gh release upload "$TAG" "$RUNNER_TEMP/kite.apk" "$RUNNER_TEMP/kite-daemon.tar.gz" --clobber
           else
-            gh release create "$TAG" "$RUNNER_TEMP/kite.apk" --verify-tag --title "Kite $VERSION" \
+            gh release create "$TAG" "$RUNNER_TEMP/kite.apk" "$RUNNER_TEMP/kite-daemon.tar.gz" --verify-tag --title "Kite $VERSION" \
               --notes "$notes" --generate-notes
           fi
 
@@ -100,18 +109,22 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: refs/tags/${{ env.TAG }}
+          path: kite
+      - uses: actions/checkout@v7
+        with:
           repository: zhan9san/homebrew-tap
           ssh-key: ${{ secrets.TAP_DEPLOY_KEY }}
           path: tap
-      - name: Point Formula/kite.rb at the tag
-        working-directory: tap
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Point Formula/kite.rb at the release
         run: |
-          url="https://github.com/zhan9san/kite/archive/refs/tags/$TAG.tar.gz"
-          sha=$(curl -fsSL --retry 3 "$url" | sha256sum | cut -d' ' -f1)
-          # The formula's own url and sha256 are the only ones indented by two spaces.
-          sed -i -E "s|^  url \"[^\"]+\"$|  url \"$url\"|; s|^  sha256 \"[0-9a-f]{64}\"$|  sha256 \"$sha\"|" Formula/kite.rb
-          grep -q "^  url \"$url\"$" Formula/kite.rb && grep -q "^  sha256 \"$sha\"$" Formula/kite.rb \
-            || { echo "::error::could not update Formula/kite.rb"; exit 1; }
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/kite-daemon.tar.gz"
+          curl -fsSL --retry 5 --retry-all-errors -o kite-daemon.tar.gz "$url"
+          node kite/daemon/scripts/formula.mjs tap/Formula/kite.rb kite-daemon.tar.gz "$url"
+          cd tap
           if git diff --quiet; then
             echo "Formula/kite.rb already points at $TAG"
             exit 0
@@ -120,3 +133,27 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "kite $VERSION"
           git push
+
+  install:
+    name: brew install (${{ matrix.mac }})
+    needs: [app, homebrew]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mac: Apple silicon
+            runner: macos-latest
+          # Homebrew has no prebuilt Tailcat for Intel, so this one compiles it.
+          # Remove it when Homebrew ends Intel support, in September 2027.
+          - mac: Intel
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    # An Intel failure is worth a look, but does not fail the release.
+    continue-on-error: ${{ matrix.mac == 'Intel' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - run: brew install zhan9san/tap/kite
+      - run: .github/scripts/check-install.sh "${{ needs.app.outputs.version }}"
