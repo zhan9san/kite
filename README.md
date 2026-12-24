@@ -9,6 +9,14 @@ in to Claude, and it reaches the Mac over
 [Tailcat](https://github.com/tailscale/tailcat), so it works on mobile data
 with no ports opened.
 
+Why "Kite"? Claude Code flies on your Mac, and your phone holds the string.
+
+> [!WARNING]
+> Kite is an early beta, and it is remote access to your Mac: whoever holds a
+> paired phone can run commands there as you. Sessions start in Claude Code's
+> auto mode, so many tool calls run without asking you first. If you lose the
+> phone, run `kite devices` and `kite devices revoke <id>` on the Mac.
+
 ## Quick start
 
 You need a Mac with Claude Code installed and signed in, and
@@ -44,6 +52,16 @@ The phone can start sessions in any folder in your home folder. To keep it to
 one folder, set `root` in `~/Library/Application Support/Kite/config.json`,
 for example `{ "root": "~/code" }`, then run `kite restart`.
 
+## Not there yet
+
+- **Notifications:** open Kite to see whether Claude is done or waiting for
+  you.
+- **Switching mode or model** from the phone.
+- **An app lock:** Kite relies on the phone's own screen lock.
+- **`claude --resume` at the desk:** chats started on the phone may be missing
+  from its list. See
+  [issue 21](https://github.com/zhan9san/kite/issues/21).
+
 ## Updating
 
 ```sh
@@ -52,6 +70,13 @@ brew upgrade kite && kite restart
 
 Then open Kite on the phone: it offers the matching update at the top of the
 session list. See [Updates](docs/updates.md).
+
+## Security
+
+[Connection and security](docs/security.md) explains how pairing, encryption
+and relays work. Please
+[report a vulnerability privately](https://github.com/zhan9san/kite/security/advisories/new),
+not in a public issue.
 
 ## More
 

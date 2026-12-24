@@ -83,4 +83,5 @@ both sides at it.
   daemon also hides addresses that versions up to 0.2.2 wrote.
 - Phone names lose control characters before they are saved, printed or
   logged.
-- The app can require fingerprint or face unlock to open and to approve.
+- The app has no lock of its own yet: anyone who can unlock the phone can open
+  Kite and approve. Use a screen lock.
