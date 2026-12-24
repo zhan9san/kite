@@ -48,6 +48,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -76,6 +77,7 @@ import io.github.zhan9san.kite.R
 import io.github.zhan9san.kite.ToolAction
 import io.github.zhan9san.kite.chatRows
 import io.github.zhan9san.kite.questionAnswers
+import io.github.zhan9san.kite.textWithoutPictures
 import io.github.zhan9san.kite.toolAction
 import io.github.zhan9san.kite.toolCounts
 
@@ -145,7 +147,10 @@ fun ChatScreen(model: KiteViewModel) {
             if (state == null) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             } else {
-                Messages(state, Modifier.weight(1f))
+                val connected = connection == Link.State.Connected
+                val id = state.session.id
+                val pictures = remember(model, id, connected) { PictureSource(connected) { model.picture(id, it) } }
+                CompositionLocalProvider(LocalPictures provides pictures) { Messages(state, Modifier.weight(1f)) }
             }
         }
     }
@@ -212,19 +217,24 @@ private fun Messages(state: ChatState, modifier: Modifier) {
 @Composable
 private fun ItemView(item: Item) {
     when (item.kind) {
-        "user" -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Surface(
+        "user" -> Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+            PictureRow(item.pictures)
+            val text = textWithoutPictures(item.text, item.pictures).orEmpty()
+            if (text.isNotBlank()) Surface(
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 4.dp, bottomStart = 20.dp),
                 modifier = Modifier.widthIn(max = 320.dp),
             ) {
                 SelectionContainer {
-                    Text(item.text.orEmpty(), modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyLarge)
+                    Text(text, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }
         "text" -> Markdown(item.text.orEmpty())
-        "tool" -> ToolBox { ToolBody(item) }
+        "tool" -> ToolBox {
+            ToolBody(item)
+            PictureRow(item.pictures)
+        }
         else -> Notice(item.text.orEmpty(), error = item.level == "error")
     }
 }
@@ -266,6 +276,8 @@ private fun ToolGroup(group: ChatRow.Tools) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             for (item in group.items) key(item.id) { ToolBody(item) }
         }
+        // Shown while the group is closed too: a picture is often what you are waiting for.
+        PictureRow(group.items.flatMap { it.pictures })
     }
 }
 
@@ -273,7 +285,7 @@ private fun ToolGroup(group: ChatRow.Tools) {
 private fun ToolBody(item: Item) {
     var open by remember(item.id) { mutableStateOf(false) }
     val detail = item.detail?.takeIf { it.isNotBlank() }
-    val output = item.output?.takeIf { it.isNotBlank() }
+    val output = textWithoutPictures(item.output, item.pictures)?.takeIf { it.isNotBlank() }
     ToolHeader(item.status, toolLabel(item), open, if (detail != null || output != null) ({ open = !open }) else null)
     if (open) {
         Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

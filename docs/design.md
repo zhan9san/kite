@@ -247,6 +247,7 @@ connection. `kite pipe` copies the stream to the daemon's local socket,
 | `open` | A snapshot of a session, or the events missed since `after` |
 | `close` | Stops sending a session's events |
 | `send` | Sends a message; slash commands are sent as text |
+| `picture` | One piece of a picture in a session's chat, from an offset |
 | `stop` | Interrupts the running turn |
 | `answer` | Answers an approval or a question |
 
@@ -264,6 +265,25 @@ The pairing server accepts only `pair`, with the one-time code.
 The daemon turns Claude Code's messages into these few shapes, so the app
 stays simple. Tool output is cut to 4,000 characters, a snapshot carries the
 last 400 items, and subagents' own messages are left out.
+
+### Pictures
+
+Pictures that Claude opens or a tool returns, and ones you pasted in the
+terminal, show in the chat. An `item` lists each picture's ID, type and size,
+never its bytes, so a chat with many pictures still opens quickly.
+
+- **Fetching:** the app calls `picture` when a picture comes into view, and
+  gets it in pieces of 128 KB, one picture at a time. Everything shares one
+  stream, so replies and pings get through between the pieces.
+- **Access:** the phone names a session and a picture ID from its chat, never
+  a path, so `picture` cannot read other files on the Mac.
+- **Memory:** the daemon keeps the 64 MB of pictures used last and reads any
+  other from the transcript again. The app keeps 32 MB, in memory only.
+- **Limits:** PNG, JPEG, GIF (its first frame) and WebP, up to 10 MB. Anything
+  else shows as `[image]`, which is also all an older app shows.
+
+Pictures linked in Claude's replies are not loaded: a local one would need
+reading by path, and a web one would make the phone contact other sites.
 
 ## Connection and security
 
@@ -315,7 +335,9 @@ Kotlin with Jetpack Compose.
   Compose. Tables and code blocks scroll sideways, and code blocks have a Copy
   button. Only web links open on tap. While a reply streams, a `**`, `~~` or
   backtick its last line has not closed yet is hidden. Syntax colours, math,
-  Mermaid and pictures are left out for now.
+  Mermaid and linked pictures are left out for now.
+- **Pictures:** thumbnails under the tool card, or above your message, that
+  open full screen with pinch and double-tap zoom. See [Pictures](#pictures).
 - **Input:** text, voice dictation, and photos sent as image blocks.
 - **Tailcat:** tailcat-kotlin, which needs Android 7.0 (API 24) or later and
   has no published artifact yet. Its JVM jar, built from a pinned commit with

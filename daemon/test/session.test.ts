@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Options, PermissionResult, Query, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { NullLog } from "../src/log.ts";
+import { Pictures } from "../src/pictures.ts";
 import type { EventBody } from "../src/protocol.ts";
 import { alwaysLabel, buildAsk, InputQueue, Session, type SessionDeps, toPermissionResult } from "../src/session.ts";
 
@@ -41,6 +42,7 @@ function makeSession(started = false) {
     history: async () => [],
     log: new NullLog(),
     approvals: new NullLog(),
+    pictures: new Pictures(),
     changed: (s) => changes.push(s.status),
   };
   const session = new Session(deps, "11111111-1111-4111-8111-111111111111", "/work", "Test", started);

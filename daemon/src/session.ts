@@ -9,6 +9,7 @@ import type {
   SessionMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 import type { Log } from "./log.ts";
+import type { Pictures } from "./pictures.ts";
 import type { Ask, AskAnswer, EventBody, Question, Status } from "./protocol.ts";
 import { toolDetail, toolTitle, Transcript } from "./transcript.ts";
 
@@ -21,6 +22,8 @@ export interface SessionDeps {
   history: (id: string, cwd: string) => Promise<SessionMessage[]>;
   log: Log;
   approvals: Log;
+  /** Pictures of every session. */
+  pictures: Pictures;
   /** Called when the status changes. */
   changed: (session: Session) => void;
 }
@@ -128,7 +131,7 @@ interface PendingAsk {
 export class Session {
   readonly id: string;
   readonly cwd: string;
-  readonly transcript = new Transcript();
+  readonly transcript: Transcript;
   title: string;
   /** On disk already, so the next query resumes it. */
   started: boolean;
@@ -143,10 +146,12 @@ export class Session {
   private query: Query | undefined;
   private input: InputQueue | undefined;
   private history: Promise<void> | undefined;
+  private rereading: Promise<Map<string, Buffer>> | undefined;
 
   constructor(deps: SessionDeps, id: string, cwd: string, title: string, started: boolean) {
     this.deps = deps;
     this.id = id;
+    this.transcript = new Transcript((picture, data) => deps.pictures.put(id, picture, data));
     this.cwd = cwd;
     this.title = title;
     this.started = started;
@@ -174,6 +179,25 @@ export class Session {
       this.transcript.loadHistory(entries.slice(-HISTORY_ENTRIES));
     });
     return this.history;
+  }
+
+  /** A picture's bytes: from memory, or from the transcript when they are no longer kept. */
+  async picture(id: string): Promise<Buffer> {
+    const kept = this.deps.pictures.get(this.id, id);
+    if (kept) return kept;
+    // Several pictures asked for at once share one read.
+    this.rereading ??= this.deps
+      .history(this.id, this.cwd)
+      .then((entries) => {
+        const found = new Map<string, Buffer>();
+        new Transcript((picture, data) => found.set(picture, data)).loadHistory(entries);
+        return found;
+      })
+      .finally(() => (this.rereading = undefined));
+    const data = (await this.rereading).get(id);
+    if (!data) throw new Error("that picture is no longer on this Mac");
+    this.deps.pictures.put(this.id, id, data);
+    return data;
   }
 
   /** Events after `after`, or undefined when they are no longer kept. */

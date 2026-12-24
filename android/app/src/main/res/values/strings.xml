@@ -111,6 +111,10 @@
     <string name="truncated">Earlier messages are left out on the phone.</string>
     <string name="working">Claude is working…</string>
     <string name="output">Output</string>
+    <string name="picture">Picture</string>
+    <string name="picture_open">Open the picture</string>
+    <string name="picture_failed">Didn\'t load. Try again</string>
+    <string name="picture_unavailable">The picture didn\'t load</string>
     <string name="details">Details</string>
     <string name="details_folder">Folder</string>
     <string name="details_branch">Branch</string>

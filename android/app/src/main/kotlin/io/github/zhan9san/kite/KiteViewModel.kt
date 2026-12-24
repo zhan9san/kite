@@ -61,6 +61,14 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
     val folders = MutableStateFlow<FolderList?>(null)
     val root = MutableStateFlow("~")
     val chat = MutableStateFlow<ChatState?>(null)
+    private val pictures = Pictures { session, id, offset ->
+        val params = buildJsonObject {
+            put("session", session)
+            put("picture", id)
+            put("offset", offset)
+        }
+        link.call("picture", params)?.decode<PicturePiece>() ?: throw CallException("The Mac sent no picture")
+    }
     val pairing = MutableStateFlow<PairingState>(PairingState.Idle)
 
     /** A pairing link from outside the app, waiting for the person to confirm it. */
@@ -135,6 +143,7 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun reset() {
         link.stop()
+        viewModelScope.launch { pictures.clear() }
         problem.value = null
         hostVersion.value = null
         hosts.value = store.hosts
@@ -300,6 +309,9 @@ class KiteViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    /** The bytes of a picture in [session]'s chat. */
+    suspend fun picture(session: String, picture: Picture): ByteArray = pictures.load(session, picture)
 
     fun send(text: String) {
         val id = (screen.value as? Screen.Chat)?.id ?: return

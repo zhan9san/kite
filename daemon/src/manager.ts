@@ -5,6 +5,7 @@ import { isAbsolute, join, relative, sep } from "node:path";
 import type { SDKSessionInfo } from "@anthropic-ai/claude-agent-sdk";
 import type { Log } from "./log.ts";
 import { tilde } from "./paths.ts";
+import { PICTURE_CHUNK, Pictures } from "./pictures.ts";
 import type { EventBody, SessionSummary, Snapshot } from "./protocol.ts";
 import { Session, type SessionDeps, type Subscriber } from "./session.ts";
 
@@ -21,7 +22,7 @@ const HOME_HIDDEN = new Set(["Applications", "Library", "Movies", "Music", "Pict
  */
 const HOME_GUARDED = new Set(["Desktop", "Documents", "Downloads"]);
 
-export interface ManagerDeps extends Omit<SessionDeps, "changed"> {
+export interface ManagerDeps extends Omit<SessionDeps, "changed" | "pictures"> {
   root: string;
   /** The home folder, for the picker's [HOME_HIDDEN] and [HOME_GUARDED]; the user's own by default. */
   home?: string;
@@ -50,6 +51,7 @@ export function isInside(parent: string, child: string): boolean {
 export class Manager {
   readonly sessions = new Map<string, Session>();
   private readonly deps: ManagerDeps;
+  private readonly pictures = new Pictures();
   /** When Kite last touched each session, to tell its own changes from the terminal's. */
   private readonly touched = new Map<string, number>();
   /** Each session's git branch from the last list, for open sessions' summaries. */
@@ -191,6 +193,13 @@ export class Manager {
     session.send(text);
   }
 
+  /** One piece of a picture in a chat, from `offset`. Only pictures in that chat can be asked for, never a path. */
+  async picture(id: string, picture: string, offset: number): Promise<{ size: number; data: string }> {
+    const data = await (await this.get(id)).picture(picture);
+    if (!Number.isInteger(offset) || offset < 0 || offset >= data.length) throw new Error("bad offset");
+    return { size: data.length, data: data.subarray(offset, offset + PICTURE_CHUNK).toString("base64") };
+  }
+
   async interrupt(id: string): Promise<void> {
     await this.sessions.get(id)?.interrupt();
   }
@@ -229,7 +238,7 @@ export class Manager {
   }
 
   private make(id: string, cwd: string, title: string, started: boolean): Session {
-    const session = new Session({ ...this.deps, changed: (s) => this.onChanged(s) }, id, cwd, title, started);
+    const session = new Session({ ...this.deps, pictures: this.pictures, changed: (s) => this.onChanged(s) }, id, cwd, title, started);
     this.sessions.set(id, session);
     return session;
   }
