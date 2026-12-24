@@ -88,6 +88,13 @@ not in a public issue.
 - [Development](docs/development.md)
 - [Updates](docs/updates.md)
 
+## Kite and Anthropic
+
+Kite is just the string: Claude Code does all the work on your Mac, with your
+own sign-in and under
+[Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance).
+Kite is an independent project, not made by Anthropic.
+
 ## License
 
 [MIT](LICENSE)
