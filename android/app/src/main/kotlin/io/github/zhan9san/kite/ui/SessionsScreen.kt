@@ -88,8 +88,10 @@ fun SessionsScreen(model: KiteViewModel) {
                         ) {
                             Column(Modifier.weight(1f, fill = false)) {
                                 Text(host?.shownName ?: stringResource(R.string.app_name), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                // Nothing to say while connected; a problem has its own banner.
-                                if (connection != Link.State.Connected && problem == null) {
+                                // A problem has its own banner.
+                                if (connection == Link.State.Connected) {
+                                    ConnectionLine(model)
+                                } else if (problem == null) {
                                     Text(
                                         connectionLabel(connection),
                                         style = MaterialTheme.typography.labelMedium,
@@ -148,7 +150,7 @@ fun SessionsScreen(model: KiteViewModel) {
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            ConnectionBanner(connection, problem, host?.shownName.orEmpty(), onRetry = { model.retry() })
+            ConnectionBanner(model)
             UpdateBanner(update, onUpdate = { model.installUpdate(it) }, onDismiss = { model.dismissUpdate(it) })
             PullToRefreshBox(isRefreshing = loading, onRefresh = { model.refreshSessions() }, modifier = Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {

@@ -22,16 +22,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.zhan9san.kite.KiteViewModel
 import io.github.zhan9san.kite.Link
 import io.github.zhan9san.kite.R
 
 /**
  * Says in plain words that [mac] cannot be reached, while the app keeps
- * trying. The technical reason, [problem], stays behind Details.
+ * trying. The technical reason stays behind Details.
  */
 @Composable
-fun ConnectionBanner(state: Link.State, problem: String?, mac: String, onRetry: () -> Unit) {
-    if (problem == null || state == Link.State.Connected) return
+fun ConnectionBanner(model: KiteViewModel) {
+    val state by model.connection.collectAsStateWithLifecycle()
+    val problem by model.problem.collectAsStateWithLifecycle()
+    val host by model.host.collectAsStateWithLifecycle()
+    val failed = problem ?: return
+    if (state == Link.State.Connected) return
+    ConnectionBanner(state, failed, host?.shownName.orEmpty(), facts = { connectionFacts(model) }, onRetry = { model.retry() })
+}
+
+/** [facts] is asked for only while Details is open. */
+@Composable
+fun ConnectionBanner(state: Link.State, problem: Link.State.Failed, mac: String, facts: @Composable () -> List<Pair<String, String>>, onRetry: () -> Unit) {
     var details by remember { mutableStateOf(false) }
     Surface(color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
@@ -39,7 +51,15 @@ fun ConnectionBanner(state: Link.State, problem: String?, mac: String, onRetry: 
                 Icon(painterResource(R.drawable.ic_cloud_off), contentDescription = null)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(R.string.cant_reach, mac), style = MaterialTheme.typography.bodyMedium)
-                    if (details) Text(problem, style = MaterialTheme.typography.bodySmall)
+                    if (details) {
+                        Text(problem.message, style = MaterialTheme.typography.bodySmall)
+                        for ((label, value) in listOf(stringResource(R.string.net_failed_at) to stageLabel(problem.stage)) + facts()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.4f))
+                                Text(value, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.6f))
+                            }
+                        }
+                    }
                 }
             }
             Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {

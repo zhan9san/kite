@@ -87,8 +87,6 @@ fun ChatScreen(model: KiteViewModel) {
     val chat by model.chat.collectAsStateWithLifecycle()
     val connection by model.connection.collectAsStateWithLifecycle()
     val root by model.root.collectAsStateWithLifecycle()
-    val problem by model.problem.collectAsStateWithLifecycle()
-    val host by model.host.collectAsStateWithLifecycle()
     val state = chat
     var menu by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
@@ -102,13 +100,7 @@ fun ChatScreen(model: KiteViewModel) {
                     Column {
                         Text(state?.session?.title ?: stringResource(R.string.loading), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         state?.session?.let {
-                            Text(
-                                projectName(it.folder, root),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            ConnectionLine(model, projectName(it.folder, root))
                         }
                     }
                 },
@@ -143,7 +135,7 @@ fun ChatScreen(model: KiteViewModel) {
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            ConnectionBanner(connection, problem, host?.shownName.orEmpty(), onRetry = { model.retry() })
+            ConnectionBanner(model)
             if (state == null) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             } else {
@@ -161,11 +153,13 @@ fun ChatScreen(model: KiteViewModel) {
             onDismissRequest = { details = false },
             title = { Text(stringResource(R.string.details)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Detail(stringResource(R.string.details_folder), if (session.folder.isEmpty()) root else "$root/${session.folder}")
                     session.branch?.let { Detail(stringResource(R.string.details_branch), it) }
                     state.model?.let { Detail(stringResource(R.string.details_model), it) }
                     state.mode?.let { Detail(stringResource(R.string.details_mode), it) }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    for ((label, value) in connectionFacts(model)) Detail(label, value)
                 }
             },
             confirmButton = { TextButton(onClick = { details = false }) { Text(stringResource(R.string.close)) } },
