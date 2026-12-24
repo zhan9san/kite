@@ -11,6 +11,10 @@ with no ports opened.
 
 Why "Kite"? Claude Code flies on your Mac, and your phone holds the string.
 
+| Your chats | Claude at work | Your approval |
+| --- | --- | --- |
+| ![Session list][sessions] | ![A chat][chat] | ![An approval card][approval] |
+
 > [!WARNING]
 > Kite is an early beta, and it is remote access to your Mac: whoever holds a
 > paired phone can run commands there as you. Sessions start in Claude Code's
@@ -87,3 +91,7 @@ not in a public issue.
 ## License
 
 [MIT](LICENSE)
+
+[sessions]: https://github.com/user-attachments/assets/c6144cfc-8bd7-42e5-9c8f-8fad0c2ba396
+[chat]: https://github.com/user-attachments/assets/c0e83b79-9c85-4c63-a71a-ac9b6b0ba424
+[approval]: https://github.com/user-attachments/assets/bbc2fa22-3fb2-4af5-a4d1-d9b39e5a8898
