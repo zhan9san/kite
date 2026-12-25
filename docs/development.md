@@ -144,7 +144,9 @@ needs a matching change there first.
   daemon's checks and tests, and the app's build, unit tests and lint. Lint
   errors fail the build, for example a call that needs a newer Android than
   `minSdk`; its warnings do not.
-- When the daemon or a workflow changes, CI also installs that build with the
-  tap's formula on an Apple silicon Mac and starts the daemon.
+- When a pull request changes the daemon's packaging, its dependencies or
+  `.github`, CI also installs that build with the tap's formula on an Apple
+  silicon Mac and starts the daemon. Other changes skip it, since GitHub's Macs
+  can take many minutes to get; the Release workflow tests every release.
 - Signing keys, Firebase files and `local.properties` are ignored by
   `.gitignore` and must never be committed.
