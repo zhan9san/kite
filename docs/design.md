@@ -187,6 +187,30 @@ Questions waiting for the phone (approvals, dialogs, elicitations) stay open
 while the phone is away, until answered, the turn is stopped, or Claude Code's
 own deadline passes.
 
+### Sending while Claude works
+
+The send button stays enabled while a turn runs. Kite neither holds the
+message back nor stops the turn:
+
+- The daemon adds the message to the chat at once, so it can appear in the
+  middle of a reply Claude is still writing.
+- It goes into the open session's input stream with no `priority`, so Claude
+  Code treats it as a message typed in the terminal while Claude works: Claude
+  reads it at the next break between tool calls, or it starts the next turn
+  if the current one has already ended.
+- If the turn ends before Claude Code reads the message, the status shows idle
+  for a moment, then running again.
+- Stop calls `interrupt()`, which denies the approvals and questions still
+  waiting and ends the turn. It does not set `cancel_queued`, so a message
+  Claude Code has not read yet stays queued and runs at once as its own turn.
+  Claude may then also redo the work you stopped.
+- A reopened session still shows a message Claude read in the middle of a turn.
+  Claude Code stores it as a `queued_command` attachment, which the SDK returns
+  as a user message.
+
+Checked on 2026-12-25 with real sessions on Claude Code 2.1.358 and Agent SDK
+0.3.358.
+
 ## From the terminal to the phone
 
 | Terminal | SDK | Phone |
