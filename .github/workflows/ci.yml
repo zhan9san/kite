@@ -26,11 +26,12 @@ jobs:
       homebrew: ${{ steps.diff.outputs.homebrew }}
       android: ${{ steps.diff.outputs.android }}
       tailcat-jar: ${{ steps.diff.outputs.tailcat-jar }}
+      launcher: ${{ steps.diff.outputs.launcher }}
     steps:
       # A pull request runs only the jobs whose files it changes. A push to main
       # runs the daemon's and the app's, which also save the caches. The Homebrew
-      # install needs one of GitHub's scarce Macs and the Tailcat jar takes four
-      # minutes, so those run only on the pull requests that could break them.
+      # install and the launcher need GitHub's scarce Macs and the Tailcat jar takes
+      # four minutes, so those run only on the pull requests that could break them.
       - id: diff
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,6 +64,7 @@ jobs:
           check android '^(android/|daemon/package\.json$|\.github/)'
           if [ -n "$PR" ]; then
             check tailcat-jar '^(android/vendor/|android/tools/tailcat/|\.github/workflows/tailcat-jar\.yml$)'
+            check launcher '^(daemon/launcher/|\.github/workflows/launcher\.yml$)'
           fi
 
   daemon:
@@ -147,10 +149,16 @@ jobs:
     if: needs.changes.outputs.tailcat-jar == 'true'
     uses: ./.github/workflows/tailcat-jar.yml
 
+  launcher:
+    name: Launcher
+    needs: changes
+    if: needs.changes.outputs.launcher == 'true'
+    uses: ./.github/workflows/launcher.yml
+
   # The one check main requires: which of the others run varies by pull request.
   passed:
     name: CI passed
-    needs: [changes, daemon, homebrew, android, tailcat-jar]
+    needs: [changes, daemon, homebrew, android, tailcat-jar, launcher]
     if: always()
     runs-on: ubuntu-latest
     steps:

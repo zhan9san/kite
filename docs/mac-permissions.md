@@ -73,9 +73,13 @@ it can bring the prompts back. Every release therefore ships the same signed
 - `daemon/scripts/package.mjs` copies the app into the release, and fails if it
   is not the one in `SHA256SUMS`. A daemon test checks the same.
 - CI checks that Homebrew installs it unchanged, with a valid signature.
+- When a pull request changes `daemon/launcher`, CI rebuilds the app from source
+  and fails unless it gets exactly the committed bytes.
 
-To change the launcher on purpose, run `daemon/launcher/build.sh` on a Mac and
-commit `Kite.app` and `SHA256SUMS`. Expect everyone to be asked again.
+To change the launcher on purpose, run `daemon/launcher/build.sh` with the Xcode
+version pinned in `.github/workflows/launcher.yml`, or the Command Line Tools of
+the same version, then commit `Kite.app` and `SHA256SUMS`. Expect everyone to be
+asked again.
 
 ## What you will see
 
