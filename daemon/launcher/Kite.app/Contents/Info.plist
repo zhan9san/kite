@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>io.github.zhan9san.kite.daemon</string>
+  <key>CFBundleName</key><string>Kite</string>
+  <key>CFBundleDisplayName</key><string>Kite</string>
+  <key>CFBundleExecutable</key><string>Kite</string>
+  <key>CFBundleIconFile</key><string>Kite</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <!-- The launcher's own version, not Kite's: the signature covers this file. -->
+  <key>CFBundleShortVersionString</key><string>1</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSUIElement</key><true/>
+  <!-- Whatever a session runs asks in Kite's name. macOS can stop a program whose app
+       gives no reason for what it asks, and adding one later changes the signature. -->
+  <key>NSDownloadsFolderUsageDescription</key><string>Claude sessions that Kite runs on this Mac want to use files in your Downloads folder.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>Claude sessions that Kite runs on this Mac want to use files in your Documents folder.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>Claude sessions that Kite runs on this Mac want to use files on your Desktop.</string>
+  <key>NSNetworkVolumesUsageDescription</key><string>Claude sessions that Kite runs on this Mac want to use files on network volumes.</string>
+  <key>NSRemovableVolumesUsageDescription</key><string>Claude sessions that Kite runs on this Mac want to use files on removable volumes.</string>
+  <key>NSFileProviderDomainUsageDescription</key><string>Claude sessions that Kite runs on this Mac want to use files in your cloud storage.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Claude sessions that Kite runs on this Mac want to control other apps.</string>
+  <key>NSSystemAdministrationUsageDescription</key><string>Claude sessions that Kite runs on this Mac want to change system settings.</string>
+  <key>NSAppleMusicUsageDescription</key><string>Claude sessions that Kite runs on this Mac want to use your media library.</string>
+  <key>NSPhotoLibraryUsageDescription</key><string>Claude sessions that Kite runs on this Mac want to use your photos.</string>
+  <key>NSContactsUsageDescription</key><string>Claude sessions that Kite runs on this Mac want to use your contacts.</string>
+  <key>NSCalendarsUsageDescription</key><string>Claude sessions that Kite runs on this Mac want to use your calendars.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Claude sessions that Kite runs on this Mac want to use your calendars.</string>
+  <key>NSRemindersUsageDescription</key><string>Claude sessions that Kite runs on this Mac want to use your reminders.</string>
+  <key>NSRemindersFullAccessUsageDescription</key><string>Claude sessions that Kite runs on this Mac want to use your reminders.</string>
+  <key>NSCameraUsageDescription</key><string>Claude sessions that Kite runs on this Mac want to use the camera.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Claude sessions that Kite runs on this Mac want to use the microphone.</string>
+  <key>NSAudioCaptureUsageDescription</key><string>Claude sessions that Kite runs on this Mac want to record audio from other apps.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Claude sessions that Kite runs on this Mac want to use speech recognition.</string>
+  <key>NSBluetoothAlwaysUsageDescription</key><string>Claude sessions that Kite runs on this Mac want to use Bluetooth.</string>
+  <key>NSLocationUsageDescription</key><string>Claude sessions that Kite runs on this Mac want to use your location.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Kite, and the Claude sessions it runs on this Mac, connect to your phone and to other devices on your network.</string>
+</dict>
+</plist>

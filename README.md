@@ -87,6 +87,7 @@ not in a public issue.
 - [Design](docs/design.md)
 - [Development](docs/development.md)
 - [Updates](docs/updates.md)
+- [macOS permissions](docs/mac-permissions.md)
 
 ## License
 

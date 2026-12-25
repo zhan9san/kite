@@ -1,0 +1,40 @@
+name: Launcher
+
+# Kite.app is committed under daemon/launcher, because every release must ship
+# the same bytes: see docs/mac-permissions.md. Rebuilding it here must give
+# those bytes, so the app cannot differ from the source it claims to be.
+# CI calls this when a pull request changes the launcher or this file.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild:
+    name: Rebuild
+    runs-on: macos-26
+    timeout-minutes: 15
+    env:
+      # Another compiler or SDK gives other bytes. Change this only together
+      # with a new Kite.app, which makes macOS ask everyone for permissions again.
+      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rebuild Kite.app
+        run: |
+          xcrun clang --version
+          daemon/launcher/build.sh
+      - name: Check the rebuilt app is the committed one
+        run: |
+          git diff --stat -- daemon/launcher
+          test -z "$(git status --porcelain -- daemon/launcher | tee /dev/stderr)" \
+            || { echo "::error::Kite.app differs from what daemon/launcher/build.sh builds"; exit 1; }
+      - name: Keep the rebuilt app to compare
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rebuilt-launcher
+          path: |
+            daemon/launcher/Kite.app
+            daemon/launcher/SHA256SUMS
