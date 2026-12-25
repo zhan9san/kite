@@ -1,9 +1,9 @@
 name: Release
 
 # Pushing a version tag, such as v0.2.0, builds kite.apk and the daemon,
-# publishes the GitHub release, updates the Homebrew formula and checks that
-# brew install works. To run it again for an
-# existing tag, start it from the Actions tab with that tag.
+# publishes the GitHub release, updates the Homebrew formula and starts the
+# Install test workflow. To run it again for an existing tag, start it from
+# the Actions tab with that tag.
 on:
   push:
     tags: ["v*.*.*"]
@@ -104,6 +104,9 @@ jobs:
     name: Update the Homebrew formula
     needs: app
     runs-on: ubuntu-latest
+    permissions:
+      actions: write  # to start the install test
+      contents: read
     env:
       VERSION: ${{ needs.app.outputs.version }}
     steps:
@@ -133,27 +136,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "kite $VERSION"
           git push
-
-  install:
-    name: brew install (${{ matrix.mac }})
-    needs: [app, homebrew]
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - mac: Apple silicon
-            runner: macos-latest
-          # Homebrew has no prebuilt Tailcat for Intel, so this one compiles it.
-          # Remove it when Homebrew ends Intel support, in September 2027.
-          - mac: Intel
-            runner: macos-15-intel
-    runs-on: ${{ matrix.runner }}
-    # An Intel failure is worth a look, but does not fail the release.
-    continue-on-error: ${{ matrix.mac == 'Intel' }}
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: refs/tags/${{ env.TAG }}
-      - run: brew install zhan9san/tap/kite
-      - run: .github/scripts/check-install.sh "${{ needs.app.outputs.version }}"
+      - name: Start the install test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run install.yml --repo "$GITHUB_REPOSITORY" --ref main -f version="$VERSION"

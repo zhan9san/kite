@@ -99,9 +99,9 @@ Type `y` at `kite pair` when it asks about the "JVM test" phone.
 
 The tailcat-kotlin jar under `android/vendor/maven` is built from a pinned
 commit by `android/tools/tailcat/build.sh`; run it only to move to a newer
-commit. CI runs it on every push to main and on pull requests that change
-`android/vendor`, `android/tools/tailcat` or `.github`, and fails unless it
-builds exactly the committed jar, byte for byte.
+commit. CI runs it on pull requests that change `android/vendor`,
+`android/tools/tailcat` or `.github/workflows/tailcat-jar.yml`, and fails
+unless it builds exactly the committed jar, byte for byte.
 
 ## Releasing
 
@@ -113,9 +113,11 @@ builds exactly the committed jar, byte for byte.
 3. The Release workflow builds `kite.apk`, signed with the
    [release key](keys.md#release-key), and `kite-daemon.tar.gz`, and publishes
    both on the GitHub release. It then updates `Formula/kite.rb` in
-   `zhan9san/homebrew-tap` and runs `brew install` on an Apple silicon and an
-   Intel Mac. An Intel failure does not fail the release. To rerun it for an
-   existing tag after v0.2.6, start it from the Actions tab.
+   `zhan9san/homebrew-tap` and starts the Install test workflow, which runs
+   `brew install` on an Apple silicon and an Intel Mac. GitHub cancels a test
+   that gets no Mac in about 15 minutes; rerun it from the Actions tab. To
+   rerun the release itself for an existing tag after v0.2.6, start it there
+   too.
 4. `brew update && brew upgrade kite && kite restart`, then
    tap **Update** in Kite on the phone. A phone sees a release only once its
    Mac runs it; see [Updates](updates.md).
@@ -138,13 +140,15 @@ needs a matching change there first.
 
 ## Workflow
 
-- Each change goes on its own branch with a pull request, merged once CI
-  passes.
+- Each change goes on its own branch with a pull request. `main` accepts it
+  only once the "CI passed" check has, which covers whichever jobs ran.
 - CI runs on pull requests and on main, on GitHub-hosted runners: the
   daemon's checks and tests, and the app's build, unit tests and lint. Lint
   errors fail the build, for example a call that needs a newer Android than
   `minSdk`; its warnings do not.
-- When the daemon or a workflow changes, CI also installs that build with the
-  tap's formula on an Apple silicon Mac and starts the daemon.
+- When a pull request changes the daemon's packaging, its dependencies or
+  `.github`, CI also installs that build with the tap's formula on an Apple
+  silicon Mac and starts the daemon. Other changes skip it, since GitHub's Macs
+  can take many minutes to get; the Install test workflow tests every release.
 - Signing keys, Firebase files and `local.properties` are ignored by
   `.gitignore` and must never be committed.

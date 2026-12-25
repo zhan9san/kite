@@ -1,0 +1,39 @@
+name: Install test
+
+# Installs the released Kite with Homebrew, as a user would. The Release
+# workflow starts it once everything is published. It is separate because
+# GitHub cancels a job that gets no Mac within about 15 minutes, which says
+# nothing about the release; rerun it from the Actions tab then.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version Homebrew should install, such as 0.2.7
+        required: true
+
+run-name: Install test ${{ inputs.version }}
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: brew install (${{ matrix.mac }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mac: Apple silicon
+            runner: macos-latest
+          # Homebrew has no prebuilt Tailcat for Intel, so this one compiles it.
+          # Remove it when Homebrew ends Intel support, in September 2027.
+          - mac: Intel
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install zhan9san/tap/kite
+      - run: .github/scripts/check-install.sh "$VERSION"
+        env:
+          VERSION: ${{ inputs.version }}

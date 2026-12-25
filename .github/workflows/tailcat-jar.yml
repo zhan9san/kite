@@ -1,0 +1,33 @@
+name: Tailcat jar
+
+# The app's Tailcat client is a jar committed under android/vendor, built
+# from a pinned commit of tailcat-kotlin. Rebuilding it here must give the
+# same bytes, so the jar cannot differ from the source it claims to be.
+# CI calls this when a pull request changes the jar, its build or this file.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild:
+    name: Rebuild
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Check the committed jar against its SHA256SUMS
+        working-directory: android/vendor/maven/io/tailcat/tailcat-kotlin
+        run: for dir in */; do (cd "$dir" && sha256sum -c SHA256SUMS); done
+      - name: Rebuild the jar from its pinned commit
+        run: bash android/tools/tailcat/build.sh
+      - name: Check the rebuilt jar is the committed one
+        run: |
+          git status --porcelain -- android/vendor
+          git diff --exit-code --stat -- android/vendor
+          test -z "$(git status --porcelain -- android/vendor)" \
+            || { echo "::error::android/vendor differs from what tools/tailcat/build.sh builds"; exit 1; }
