@@ -27,9 +27,10 @@ jobs:
       android: ${{ steps.diff.outputs.android }}
       tailcat-jar: ${{ steps.diff.outputs.tailcat-jar }}
     steps:
-      # A pull request runs only the jobs whose folders it changes. A change to
-      # the workflows runs them all. A push to main runs all but the Homebrew
-      # install, which needs one of GitHub's scarce Macs.
+      # A pull request runs only the jobs whose files it changes. A push to main
+      # runs the daemon's and the app's, which also save the caches. The Homebrew
+      # install needs one of GitHub's scarce Macs and the Tailcat jar takes four
+      # minutes, so those run only on the pull requests that could break them.
       - id: diff
         env:
           GH_TOKEN: ${{ github.token }}
@@ -60,7 +61,9 @@ jobs:
           echo "homebrew=$run" | tee -a "$GITHUB_OUTPUT"
           # The app takes its version from daemon/package.json.
           check android '^(android/|daemon/package\.json$|\.github/)'
-          check tailcat-jar '^(android/vendor/|android/tools/tailcat/|\.github/)'
+          if [ -n "$PR" ]; then
+            check tailcat-jar '^(android/vendor/|android/tools/tailcat/|\.github/workflows/tailcat-jar\.yml$)'
+          fi
 
   daemon:
     name: Daemon
@@ -138,28 +141,26 @@ jobs:
       # Lint fails the build on errors, such as a call that needs a newer Android than minSdk.
       - run: ./gradlew --no-configuration-cache :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
 
-  # The app's Tailcat client is a jar committed under android/vendor, built
-  # from a pinned commit of tailcat-kotlin. Rebuilding it here must give the
-  # same bytes, so the jar cannot differ from the source it claims to be.
   tailcat-jar:
     name: Tailcat jar
     needs: changes
     if: needs.changes.outputs.tailcat-jar == 'true'
+    uses: ./.github/workflows/tailcat-jar.yml
+
+  # The one check main requires: which of the others run varies by pull request.
+  passed:
+    name: CI passed
+    needs: [changes, daemon, homebrew, android, tailcat-jar]
+    if: always()
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 21
-      - name: Check the committed jar against its SHA256SUMS
-        working-directory: android/vendor/maven/io/tailcat/tailcat-kotlin
-        run: for dir in */; do (cd "$dir" && sha256sum -c SHA256SUMS); done
-      - name: Rebuild the jar from its pinned commit
-        run: bash android/tools/tailcat/build.sh
-      - name: Check the rebuilt jar is the committed one
+      - name: Check that every job passed or was not needed
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          git status --porcelain -- android/vendor
-          git diff --exit-code --stat -- android/vendor
-          test -z "$(git status --porcelain -- android/vendor)" \
-            || { echo "::error::android/vendor differs from what tools/tailcat/build.sh builds"; exit 1; }
+          echo "$RESULTS"
+          [ "$CHANGES" = success ] || exit 1
+          for result in $RESULTS; do
+            case $result in success|skipped) ;; *) exit 1 ;; esac
+          done
