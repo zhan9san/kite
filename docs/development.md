@@ -126,7 +126,9 @@ The formula only downloads and copies files; it runs no npm and compiles
 nothing of Kite's:
 
 - **Kite:** `kite-daemon.tar.gz`, packed by `daemon/scripts/package.mjs`. It
-  holds the built daemon and the packages that draw the QR code.
+  holds the built daemon, the packages that draw the QR code, and `Kite.app`,
+  which is committed and must not be rebuilt for a release: see
+  [macOS permissions](mac-permissions.md#keeping-it-unchanged).
 - **Agent SDK:** from npm's registry, since Anthropic's license applies to it
   and not Kite's. `daemon/scripts/formula.mjs` takes its version from
   `package.json` and checks it against `package-lock.json`.

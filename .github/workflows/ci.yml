@@ -51,7 +51,7 @@ jobs:
           packaging=""
           if [ -n "$PR" ]; then
             packaging=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[]
-              | select(.filename | test("^(daemon/(scripts/|package(-lock)?\\.json$|tsconfig\\.build\\.json$)|\\.github/)"))
+              | select(.filename | test("^(daemon/(scripts/|launcher/|package(-lock)?\\.json$|tsconfig\\.build\\.json$)|\\.github/)"))
               | select((.filename | test("^daemon/package") | not)
                   or (.patch // "+" | split("\n") | any(test("^[+-]") and (test("^[+-] *\"version\": ") | not))))
               | .filename')
