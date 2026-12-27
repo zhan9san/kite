@@ -6,6 +6,10 @@
     <!-- Kite updates itself from its GitHub release: see docs/updates.md. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- Saving a picture to the gallery needs it before Android 10 only. -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
 
     <!-- The phone's Tailcat key stays on the phone: no backups. -->
     <application
@@ -39,6 +43,17 @@
         <receiver
             android:name=".UpdateReceiver"
             android:exported="false" />
+
+        <!-- Lets the app you share a picture with read that picture. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_files" />
+        </provider>
 
         <!-- Download the QR scanner module with the app, not on first use. -->
         <meta-data

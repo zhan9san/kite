@@ -303,6 +303,10 @@ never its bytes, so a chat with many pictures still opens quickly.
   a path, so `picture` cannot read other files on the Mac.
 - **Memory:** the daemon keeps the 64 MB of pictures used last and reads any
   other from the transcript again. The app keeps 32 MB, in memory only.
+- **Sharing and saving:** a long press on a picture, or the buttons under a full
+  screen one, share it with another app or save it to `Pictures/Kite`, as the
+  Mac sent it. To share, the app writes a copy to its cache, which only the
+  chosen app may read; the next share deletes copies older than a day.
 - **Limits:** PNG, JPEG, GIF (its first frame) and WebP, up to 10 MB. Anything
   else shows as `[image]`, which is also all an older app shows.
 
@@ -361,7 +365,8 @@ Kotlin with Jetpack Compose.
   backtick its last line has not closed yet is hidden. Syntax colours, math,
   Mermaid and linked pictures are left out for now.
 - **Pictures:** thumbnails under the tool card, or above your message, that
-  open full screen with pinch and double-tap zoom. See [Pictures](#pictures).
+  open full screen with pinch and double-tap zoom, and can be shared or saved.
+  See [Pictures](#pictures).
 - **Input:** text, voice dictation, and photos sent as image blocks.
 - **Tailcat:** tailcat-kotlin, which needs Android 7.0 (API 24) or later and
   has no published artifact yet. Its JVM jar, built from a pinned commit with

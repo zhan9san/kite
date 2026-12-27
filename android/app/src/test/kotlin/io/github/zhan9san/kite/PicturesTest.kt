@@ -1,6 +1,7 @@
 package io.github.zhan9san.kite
 
 import java.io.IOException
+import java.time.LocalDateTime
 import java.util.Base64
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
@@ -61,6 +62,24 @@ class PicturesTest {
         assertEquals(1, sampleSize(1000, 500, 1024))
         assertEquals(2, sampleSize(1080, 2400, 1200))
         assertEquals(4, sampleSize(1080, 2400, 1024))
+    }
+
+    @Test
+    fun theFormatComesFromTheFirstBytes() {
+        fun format(vararg bytes: Int) = pictureFormat(ByteArray(bytes.size) { bytes[it].toByte() })
+        assertEquals(PictureFormat.Png, format(0x89, 0x50, 0x4E, 0x47, 0x0D))
+        assertEquals(PictureFormat.Jpeg, format(0xFF, 0xD8, 0xFF, 0xE0))
+        assertEquals(PictureFormat.Gif, pictureFormat("GIF89a".toByteArray()))
+        assertEquals(PictureFormat.Webp, pictureFormat("RIFF1234WEBPVP8 ".toByteArray()))
+        assertEquals(null, pictureFormat("RIFF1234WAVE".toByteArray()))
+        assertEquals(null, pictureFormat("<svg>".toByteArray()))
+        assertEquals(null, pictureFormat(ByteArray(0)))
+    }
+
+    @Test
+    fun savedPicturesAreNamedAfterTheTime() {
+        val time = LocalDateTime.of(2026, 1, 2, 3, 4, 5, 6_000_000)
+        assertEquals("Kite-20260102-030405-006.jpg", pictureName(PictureFormat.Jpeg, time))
     }
 
     @Test

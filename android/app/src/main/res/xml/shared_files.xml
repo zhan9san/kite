@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What other apps can be let read: only the pictures you share. -->
+<paths>
+    <cache-path
+        name="shared"
+        path="shared/" />
+</paths>
