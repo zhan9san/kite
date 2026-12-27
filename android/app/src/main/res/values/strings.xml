@@ -134,6 +134,13 @@
     <string name="picture_open">Open the picture</string>
     <string name="picture_failed">Didn\'t load. Try again</string>
     <string name="picture_unavailable">The picture didn\'t load</string>
+    <string name="picture_options">Share or save the picture</string>
+    <string name="picture_share">Share</string>
+    <string name="picture_save">Save to gallery</string>
+    <string name="picture_saved">Saved to gallery</string>
+    <string name="picture_share_failed">Could not share the picture. Try again.</string>
+    <string name="picture_save_failed">Could not save the picture. Try again.</string>
+    <string name="picture_save_allow">To save pictures, allow Kite to use storage.</string>
     <string name="details">Details</string>
     <string name="details_folder">Folder</string>
     <string name="details_branch">Branch</string>
