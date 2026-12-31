@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { driftWarning, parseClaudeVersion } from "../src/claude.ts";
 import { Answers } from "../src/daemon.ts";
 import { parseEnvOutput } from "../src/env.ts";
@@ -120,4 +122,13 @@ test("kite stop knows when the daemon started it", () => {
   assert.ok(!startedBy(300, 200, processes));
   assert.ok(!startedBy(999, 200, processes));
   assert.ok(!startedBy(5, 200, "5 6\n6 5\n"));
+});
+
+test("a command says so when the daemon is not running, without a stack trace", () => {
+  const home = mkdtempSync(join(tmpdir(), "kite-"));
+  after(() => rmSync(home, { recursive: true, force: true }));
+  const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
+  const result = spawnSync(process.execPath, [cli, "status"], { encoding: "utf8", env: { ...process.env, KITE_HOME: home } });
+  assert.equal(result.stderr, "The Kite daemon is not running. Start it with: kite start\n");
+  assert.equal(result.status, 1);
 });

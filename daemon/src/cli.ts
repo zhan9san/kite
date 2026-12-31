@@ -60,7 +60,10 @@ function control(cmd: string, extra: Record<string, unknown>, onReply: (reply: R
       hangUp: () => socket.destroy(),
     };
     socket.on("connect", () => socket.write(JSON.stringify({ hello: "cli", cmd, ...extra }) + "\n"));
-    createInterface({ input: socket }).on("line", (line) => {
+    const lines = createInterface({ input: socket });
+    // readline passes on the socket's errors, which are reported above; unhandled, they crash the command.
+    lines.on("error", () => {});
+    lines.on("line", (line) => {
       const reply = JSON.parse(line) as Reply;
       if (!reply.ok) {
         console.error(reply.error);
