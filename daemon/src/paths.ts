@@ -25,6 +25,28 @@ export function loadedService(isLoaded: (label: string) => boolean): string | un
   return SERVICE_LABELS.find(isLoaded);
 }
 
+/** The plist of the first of [SERVICE_LABELS] set up to run at login, if any, loaded or not. */
+export function servicePlist(exists: (path: string) => boolean = existsSync): string | undefined {
+  return SERVICE_LABELS.map((label) => join(homedir(), "Library", "LaunchAgents", `${label}.plist`)).find(exists);
+}
+
+/** The process ID of a running service, from what `launchctl print` says about it. */
+export function servicePid(printed: string): number | undefined {
+  const match = /^\s*pid = (\d+)$/m.exec(printed);
+  return match ? Number(match[1]) : undefined;
+}
+
+/** True when [pid] is [ancestor] or was started by it, going by the output of `ps -axo pid=,ppid=`. */
+export function startedBy(pid: number, ancestor: number, processes: string): boolean {
+  const parents = new Map(processes.trim().split("\n").map((line) => line.trim().split(/\s+/).map(Number) as [number, number]));
+  const seen = new Set<number>();
+  for (let p: number | undefined = pid; p !== undefined && !seen.has(p); p = parents.get(p)) {
+    if (p === ancestor) return true;
+    seen.add(p);
+  }
+  return false;
+}
+
 export function kitePaths(env: NodeJS.ProcessEnv = process.env): Paths {
   const home = homedir();
   const custom = env.KITE_HOME;

@@ -67,8 +67,8 @@ node src/cli.ts pair          # in another terminal, with the same KITE_HOME
 ```
 
 `KITE_MODEL` sets the model for new turns. The test daemon uses the same
-Tailcat key, `kite`, as an installed one, so run `brew services stop kite`
-first on a Mac that has both.
+Tailcat key, `kite`, as an installed one, so run `kite stop` first on a Mac
+that has both, and `kite start` when you are done.
 
 ## App
 

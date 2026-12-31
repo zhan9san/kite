@@ -5,7 +5,7 @@ import { connect } from "node:net";
 import { dirname } from "node:path";
 import { createInterface, type Interface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { fromHomebrew, kitePaths, LAUNCH_AGENT_LABEL, loadedService, stablePath, tilde } from "./paths.ts";
+import { fromHomebrew, kitePaths, LAUNCH_AGENT_LABEL, loadedService, servicePid, servicePlist, stablePath, startedBy, tilde } from "./paths.ts";
 import { VERSION } from "./version.ts";
 
 const USAGE = `kite: use Claude Code on this Mac from the Kite phone app
@@ -13,6 +13,8 @@ const USAGE = `kite: use Claude Code on this Mac from the Kite phone app
   kite daemon               run the daemon in this terminal
   kite install              run the daemon at login, as a LaunchAgent
   kite uninstall            remove the LaunchAgent
+  kite start                start the daemon again after kite stop
+  kite stop [--force]       stop the daemon until the next login or kite start
   kite restart              restart the daemon, also from a chat on the phone
   kite pair                 show a QR code to pair a phone
   kite devices              list paired phones
@@ -41,7 +43,7 @@ function control(cmd: string, extra: Record<string, unknown>, onReply: (reply: R
     const socket = connect(paths.socket);
     socket.on("error", (error: NodeJS.ErrnoException) => {
       if (error.code === "ENOENT" || error.code === "ECONNREFUSED") {
-        console.error("The Kite daemon is not running. Start it with: kite daemon (or kite install)");
+        console.error("The Kite daemon is not running. Start it with: kite start");
       } else {
         console.error(error.message);
       }
@@ -58,7 +60,10 @@ function control(cmd: string, extra: Record<string, unknown>, onReply: (reply: R
       hangUp: () => socket.destroy(),
     };
     socket.on("connect", () => socket.write(JSON.stringify({ hello: "cli", cmd, ...extra }) + "\n"));
-    createInterface({ input: socket }).on("line", (line) => {
+    const lines = createInterface({ input: socket });
+    // readline passes on the socket's errors, which are reported above; unhandled, they crash the command.
+    lines.on("error", () => {});
+    lines.on("line", (line) => {
       const reply = JSON.parse(line) as Reply;
       if (!reply.ok) {
         console.error(reply.error);
@@ -216,6 +221,80 @@ function uninstall(): void {
   console.log("Removed the LaunchAgent. The daemon no longer runs at login.");
 }
 
+/** What launchd says about a service in [domain], or undefined when it is not loaded. */
+function printService(domain: string, label: string): string | undefined {
+  const result = spawnSync("launchctl", ["print", `${domain}/${label}`], { encoding: "utf8" });
+  return result.status === 0 ? result.stdout : undefined;
+}
+
+/** Starts the daemon by loading the LaunchAgent that kite stop unloaded. */
+function start(): void {
+  const domain = `gui/${process.getuid!()}`;
+  if (loadedService((l) => printService(domain, l) !== undefined)) {
+    console.log("Kite is already running.");
+    return;
+  }
+  const plist = servicePlist();
+  if (!plist) {
+    console.error("Kite is not set up to run at login. Set it up with: brew services start kite (or kite install)");
+    process.exitCode = 1;
+    return;
+  }
+  const result = spawnSync("launchctl", ["bootstrap", domain, plist], { encoding: "utf8" });
+  if (result.status !== 0) {
+    console.error(`launchctl bootstrap failed: ${result.stderr.trim()}`);
+    process.exitCode = 1;
+    return;
+  }
+  console.log("Started.");
+}
+
+/**
+ * Stops the daemon by unloading its LaunchAgent. The plist stays, so launchd
+ * loads it again at the next login. Stopping ends every process the daemon
+ * started, and a phone cannot start it again, so a chat has to pass --force.
+ */
+async function stop(force: boolean): Promise<void> {
+  const domain = `gui/${process.getuid!()}`;
+  const label = loadedService((l) => printService(domain, l) !== undefined);
+  if (!label) {
+    console.error("Kite is not running as a LaunchAgent, so there is nothing to stop.");
+    process.exitCode = 1;
+    return;
+  }
+  const pid = servicePid(printService(domain, label) ?? "");
+  const processes = spawnSync("ps", ["-axo", "pid=,ppid="], { encoding: "utf8" }).stdout ?? "";
+  if (!force && pid !== undefined && startedBy(process.pid, pid, processes)) {
+    console.error(
+      "This chat runs through Kite, so stopping Kite ends it, and only the Mac can start Kite again. To stop it anyway: kite stop --force",
+    );
+    process.exitCode = 1;
+    return;
+  }
+  console.log("Stopping the Kite daemon and its chats. It starts again at the next login, or with: kite start");
+  // In its own process group, like restart's launchctl, so it outlives a chat that ran this.
+  const bootout = spawn("launchctl", ["bootout", `${domain}/${label}`], { detached: true, stdio: ["ignore", "ignore", "pipe"] });
+  let problem = "";
+  bootout.stderr.on("data", (data) => (problem += data));
+  await new Promise<void>((resolve) => {
+    bootout.on("error", (error) => {
+      problem = error.message;
+      resolve();
+    });
+    bootout.on("close", () => resolve());
+  });
+  // launchctl can return while the daemon is still quitting; kite start fails until it is gone.
+  for (let i = 0; i < 100; i++) {
+    if (printService(domain, label) === undefined) {
+      console.log("Stopped.");
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  console.error(`Kite did not stop. ${problem.trim()}`.trim());
+  process.exitCode = 1;
+}
+
 /**
  * Restarts the daemon through launchd. `brew services restart kite` stops the
  * daemon and then starts it, but stopping it ends every process it started:
@@ -226,9 +305,9 @@ function uninstall(): void {
  */
 function restart(): void {
   const domain = `gui/${process.getuid!()}`;
-  const label = loadedService((l) => spawnSync("launchctl", ["print", `${domain}/${l}`], { stdio: "ignore" }).status === 0);
+  const label = loadedService((l) => printService(domain, l) !== undefined);
   if (!label) {
-    console.error("Kite is not running as a LaunchAgent. Start it with: brew services start kite (or kite install)");
+    console.error("Kite is not running as a LaunchAgent. Start it with: kite start");
     process.exitCode = 1;
     return;
   }
@@ -299,6 +378,10 @@ async function main(): Promise<void> {
       return install();
     case "uninstall":
       return uninstall();
+    case "start":
+      return start();
+    case "stop":
+      return stop(args.includes("--force"));
     case "restart":
       return restart();
     case "version":
