@@ -398,8 +398,8 @@ Kotlin with Jetpack Compose.
 TypeScript for Node 24 or later. Node runs the source directly during
 development; releases are compiled to JavaScript, since Node will not strip
 types from files under `node_modules`. It is a `kite` command with `daemon`,
-`install`, `uninstall`, `pair`, `devices`, `status`, `logs`, `reload-env`,
-`version` and the internal `pipe`.
+`install`, `uninstall`, `start`, `stop`, `restart`, `pair`, `devices`,
+`status`, `logs`, `reload-env`, `version` and the internal `pipe`.
 
 It is installed from Homebrew, from the formula `kite` in `zhan9san/tap`,
 which depends on Tailcat and downloads three files: the daemon, already built
@@ -409,6 +409,9 @@ Homebrew builds no `node` bottles for Intel Macs, and building it takes hours.
 Installing copies them into place and runs no npm.
 `brew services start kite` adds the LaunchAgent that starts it at login and
 restarts it. `kite install` does the same for a copy installed from source.
+`kite stop` unloads the LaunchAgent but keeps its file, so the daemon starts
+again at the next login or with `kite start`. In a chat that Kite started it
+needs `--force`, since it ends the chat and the phone cannot start Kite again.
 Paths stored for later, in the LaunchAgent and in Tailcat's command, go
 through Homebrew's `opt` links, so they survive upgrades. Homebrew's copy starts
 the daemon through `Kite.app`, so that macOS asks for permissions in Kite's name:

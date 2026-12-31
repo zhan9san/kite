@@ -46,6 +46,8 @@ On the phone:
    Approve its tool calls on the phone.
 
 `kite status` shows what the daemon is doing, and `kite logs` follows its log.
+`kite stop` stops it, and Claude's work with it, until your next login or
+`kite start`. Only the Mac can start it again, not the phone.
 
 To add another Mac, set it up the same way and run `kite pair` there. On the
 phone, tap the Mac's name at the top, then **Manage Macs** and **Add a Mac**.
