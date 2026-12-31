@@ -9,7 +9,7 @@ import { driftWarning, parseClaudeVersion } from "../src/claude.ts";
 import { Answers } from "../src/daemon.ts";
 import { parseEnvOutput } from "../src/env.ts";
 import { Log } from "../src/log.ts";
-import { fromHomebrew, LAUNCH_AGENT_LABEL, loadedService, stablePath } from "../src/paths.ts";
+import { fromHomebrew, LAUNCH_AGENT_LABEL, loadedService, servicePid, servicePlist, stablePath, startedBy } from "../src/paths.ts";
 import { encodeFrame, parseFrame } from "../src/protocol.ts";
 import { redactAddresses, serveArgs } from "../src/tailcat.ts";
 import { VERSION } from "../src/version.ts";
@@ -104,4 +104,20 @@ test("kite restart finds the LaunchAgent that runs the daemon", () => {
   assert.equal(loadedService((label) => label === "homebrew.mxcl.kite"), "homebrew.mxcl.kite");
   assert.equal(loadedService((label) => label === LAUNCH_AGENT_LABEL), LAUNCH_AGENT_LABEL);
   assert.equal(loadedService(() => false), undefined);
+});
+
+test("kite start finds the LaunchAgent to load", () => {
+  assert.match(servicePlist((path) => path.endsWith("/sh.brew.kite.plist")) ?? "", /\/Library\/LaunchAgents\/sh\.brew\.kite\.plist$/);
+  assert.ok(servicePlist((path) => path.endsWith(`/${LAUNCH_AGENT_LABEL}.plist`)));
+  assert.equal(servicePlist(() => false), undefined);
+});
+
+test("kite stop knows when the daemon started it", () => {
+  assert.equal(servicePid("gui/501/sh.brew.kite = {\n\tstate = running\n\n\tpid = 200\n\tlast exit code = 0\n}"), 200);
+  assert.equal(servicePid("gui/501/sh.brew.kite = {\n\tstate = not running\n}"), undefined);
+  const processes = "    1     0\n  200     1\n  210   200\n  220   210\n  300     1\n";
+  assert.ok(startedBy(220, 200, processes));
+  assert.ok(!startedBy(300, 200, processes));
+  assert.ok(!startedBy(999, 200, processes));
+  assert.ok(!startedBy(5, 200, "5 6\n6 5\n"));
 });
