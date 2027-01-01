@@ -111,8 +111,8 @@ unless it builds exactly the committed jar, byte for byte.
 2. On a `main` that matches `origin/main`, with a clean tree:
    `git tag -a v0.2.0 -m "Kite 0.2.0" && git push origin v0.2.0`.
 3. The Release workflow builds `kite.apk`, signed with the
-   [release key](keys.md#release-key), and `kite-daemon.tar.gz`, and publishes
-   both on the GitHub release. It then updates `Formula/kite.rb` in
+   [release key](keys.md#release-key), `kite-daemon.tar.gz` and
+   `install-linux.sh`, and publishes them on the GitHub release. It then updates `Formula/kite.rb` in
    `zhan9san/homebrew-tap` and starts the Install test workflow, which runs
    `brew install` on an Apple silicon and an Intel Mac. GitHub cancels a test
    that gets no Mac in about 15 minutes; rerun it from the Actions tab. To
@@ -140,6 +140,12 @@ The formula lives only in the tap. A release changes its URLs and checksums
 for Kite and the SDK, and nothing else, so a change to which files Kite ships
 needs a matching change there first.
 
+The Linux installer, `daemon/scripts/install-linux.sh`, downloads the same Kite
+and Agent SDK files. `daemon/scripts/linux-installer.mjs` fills in their
+versions and checksums for each release. Node.js and Tailcat are pinned in the
+script itself, so move them there, with the checksums from `SHASUMS256.txt`
+above and from `checksums.txt` on Tailcat's release.
+
 ## Workflow
 
 - Each change goes on its own branch with a pull request. `main` accepts it
@@ -148,6 +154,9 @@ needs a matching change there first.
   daemon's checks and tests, and the app's build, unit tests and lint. Lint
   errors fail the build, for example a call that needs a newer Android than
   `minSdk`; its warnings do not.
+- The daemon's job also installs that build on Ubuntu with the Linux installer,
+  and runs each service command:
+  `.github/scripts/check-linux-install.sh`.
 - When a pull request changes the daemon's packaging, its dependencies or
   `.github`, CI also installs that build with the tap's formula on an Apple
   silicon Mac and starts the daemon. Other changes skip it, since GitHub's Macs

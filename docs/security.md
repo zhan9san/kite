@@ -4,13 +4,14 @@ Part of the [design](design.md), checked on 2026-12-20 against Claude Code
 2.1.353, `@anthropic-ai/claude-agent-sdk` 0.3.353, Tailcat v0.8.0 and
 tailcat-kotlin 0.1.0 at `705a868`.
 
-Kite is remote access to your Mac: whoever holds a paired phone can run
-commands there. The design keeps that set of people to you.
+Kite is remote access to your Mac or Linux computer: whoever holds a paired
+phone can run commands there. The design keeps that set of people to you. "The
+Mac" below also means a Linux computer.
 
 ## Tailcat on the Mac
 
-The daemon runs `tailcat` (`brew install tailcat`) as a child process and
-restarts it if it exits:
+The daemon runs `tailcat`, which Homebrew or the Linux installer brings, as a
+child process and restarts it if it exits:
 
 ```sh
 tailcat serve --key=kite --log --allow=<paired phone keys> exec -- kite pipe
@@ -24,8 +25,8 @@ tailcat serve --key=kite --log --allow=<paired phone keys> exec -- kite pipe
 - `exec` starts `kite pipe` for each connection with the phone's key in
   `$TAILCAT_PEER_KEY`. The pipe passes that key to the daemon, which checks
   it again and knows which device is talking.
-- `--log` writes a line to `~/Library/Logs/Kite/kite.log` for each phone
-  that connects or is refused, with its key and whether it came directly or
+- `--log` writes a line to `kite.log`, in [Kite's logs](design.md#files), for
+  each phone that connects or is refused, with its key and whether it came directly or
   through a relay. A refused key that is not one of yours means someone has
   the address.
 - Nothing listens on the network. The daemon's socket is local and owner-only.
@@ -58,7 +59,7 @@ The phone's private key is encrypted with a key held in the Android Keystore.
 lost phone: the daemon drops its connections and restarts the main server
 without its key.
 
-One phone can pair with several Macs: see [Several Macs](several-macs.md).
+One phone can pair with several Macs: see [Several computers](several-macs.md).
 
 ## Encryption and relays
 
@@ -77,7 +78,7 @@ both sides at it.
 - Claude credentials stay on the Mac. The phone never has a Claude sign-in.
 - Kite adds no reviewer and no sandbox, and never answers an ask on its own.
 - The daemon logs each approval with the device that gave it to
-  `~/Library/Logs/Kite`, without message content or environment values.
+  `approvals.log`, without message content or environment values.
 - Tailcat addresses never reach the log. The main address never changes and
   carries the pre-shared key, and a log may end up in a bug report. The
   daemon also hides addresses that versions up to 0.2.2 wrote.

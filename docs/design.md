@@ -1,9 +1,12 @@
 # Kite design
 
 Kite lets you chat from an Android phone with the Claude Code that runs on
-your Mac, and get the same results as typing `claude` in a terminal there. The
-phone is a light client. All the work happens on the Mac, with your settings,
-plugins, `CLAUDE.md`, network, SSH and sign-in.
+your Mac or Linux computer, and get the same results as typing `claude` in a
+terminal there. The phone is a light client. All the work happens on the
+computer, with your settings, plugins, `CLAUDE.md`, network, SSH and sign-in.
+
+Kite began on the Mac, and "the Mac" below also means a Linux computer, except
+where the two differ.
 
 Checked on 2026-12-20 against Claude Code 2.1.353,
 `@anthropic-ai/claude-agent-sdk` 0.3.353, Tailcat v0.8.0 and tailcat-kotlin
@@ -26,7 +29,8 @@ Checked on 2026-12-20 against Claude Code 2.1.353,
 - A terminal emulator on the phone.
 - Any agent logic, prompt, sandbox or reviewer of Kite's own. Claude Code's
   permission rules and modes decide what needs approval.
-- iOS, several users per Mac, or running Claude Code anywhere but your Mac.
+- iOS, several users per computer, or running Claude Code anywhere but on your
+  own computers.
 
 ## Why not the existing options
 
@@ -112,10 +116,11 @@ as long as the session does. Its options:
 
 ### Environment and sign-in
 
-The daemon runs as a LaunchAgent, which does not read `~/.zshrc`. Happy hit
-this: a GUI-started agent had no `CLAUDE_CODE_OAUTH_TOKEN` and reported
-"not signed in". At startup the daemon therefore captures your login shell's
-environment (`$SHELL -ilc` printing a marker and `env -0`) and passes it to
+The daemon runs as a LaunchAgent, or a systemd user service on Linux, and
+neither reads your shell's startup files, such as `~/.zshrc`. Happy hit this: a
+GUI-started agent had no `CLAUDE_CODE_OAUTH_TOKEN` and reported "not signed in".
+At startup the daemon therefore captures your login shell's environment
+(`$SHELL -ilc` printing a marker and `env -0`) and passes it to
 every session. That brings in the token, `PATH`, proxies and `SSH_AUTH_SOCK`,
 so Claude Code behaves as it does in your terminal.
 
@@ -167,7 +172,8 @@ asks before opening it.
 
 While a turn runs, the daemon holds an idle-sleep assertion, as
 `caffeinate -i` does, and releases it when the turn ends, so the Mac otherwise
-sleeps as usual. Closing a MacBook's lid still puts it to sleep.
+sleeps as usual. Closing a MacBook's lid still puts it to sleep. On Linux the
+daemon does not hold off sleep.
 
 ### Forking from any message
 
@@ -327,7 +333,7 @@ commands there. The design keeps that set of people to you:
   of its own.
 - Claude credentials stay on the Mac, and Kite never answers an ask on its
   own.
-- One phone can pair with several Macs: see [Several Macs](several-macs.md).
+- One phone can pair with several Macs: see [Several computers](several-macs.md).
 
 See [Connection and security](security.md) for how each of these works.
 
@@ -401,6 +407,8 @@ types from files under `node_modules`. It is a `kite` command with `daemon`,
 `install`, `uninstall`, `start`, `stop`, `restart`, `pair`, `devices`,
 `status`, `logs`, `reload-env`, `version` and the internal `pipe`.
 
+### On a Mac
+
 It is installed from Homebrew, from the formula `kite` in `zhan9san/tap`,
 which depends on Tailcat and downloads three files: the daemon, already built
 by the Release workflow; the Agent SDK, from npm's registry, since Anthropic's
@@ -417,12 +425,42 @@ through Homebrew's `opt` links, so they survive upgrades. Homebrew's copy starts
 the daemon through `Kite.app`, so that macOS asks for permissions in Kite's name:
 see [macOS permissions](mac-permissions.md).
 
-- **Settings:** `~/Library/Application Support/Kite/config.json`, with `root`
-  (default `~`), `idleMinutes` (default 15) and an optional
-  `model`. Paired phones are in `devices.json` next to it, and the host ID in
-  `host-id`.
-- **Logs:** `~/Library/Logs/Kite`: `kite.log`, and `approvals.log` with every
-  answer given from a phone.
+### On Linux
+
+It needs systemd, glibc 2.28 or later, and x86-64 or ARM64. A release's
+`install-linux.sh` downloads the same three files and Tailcat, checks each
+against a checksum in the script, and puts them in
+`~/.local/share/kite-daemon`, with the `kite` command in `~/.local/bin`. It
+needs no root. The daemon uses the `tailcat` on your `PATH` if there is one, and
+otherwise the installer's.
+
+`kite install` adds the systemd user service `kite.service`, which restarts the
+daemon if it exits. It also asks for lingering, which lets the service start at
+boot and run after you log out. Some systems allow only an administrator to turn
+that on, so it then prints the `loginctl` command to run. Run it as the user who
+logged in: after `su` or `sudo -u`, that user's systemd may not be running.
+
+`kite stop` stops the service until the next boot or `kite start`, and needs
+`--force` in a chat that Kite started, as on a Mac. When the kernel runs out of
+memory and kills a program that a chat started, the daemon and the other chats
+keep running.
+
+### Files
+
+| | Mac | Linux |
+| --- | --- | --- |
+| Settings | `~/Library/Application Support/Kite` | `~/.config/kite` |
+| Paired phones, host ID | `~/Library/Application Support/Kite` | `~/.local/state/kite` |
+| Logs | `~/Library/Logs/Kite` | `~/.local/state/kite/logs` |
+
+- **Settings:** `config.json`, with `root` (default `~`), `idleMinutes` (default
+  15) and an optional `model`.
+- **Paired phones and host ID:** `devices.json` and `host-id`.
+- **Logs:** `kite.log`, and `approvals.log` with every answer given from a
+  phone.
+- On Linux, Kite does not read `XDG_CONFIG_HOME` or `XDG_STATE_HOME`: the
+  service may not have the ones your shell sets, and the daemon and the `kite`
+  command must find the same socket.
 - **Tailcat key:** the main server uses a saved key named `kite`, created on
   first run with its relay region fixed, so the phone's stored address keeps
   working.

@@ -1,7 +1,9 @@
 # Updates
 
-How Kite stays up to date on the phone and on the Mac. The app is not on
-Google Play, so it updates itself from Kite's GitHub releases.
+How Kite stays up to date on the phone and on the computer that runs its
+daemon. The app is not on Google Play, so it updates itself from Kite's GitHub
+releases. "The Mac" below also means a Linux computer, except where the two
+differ.
 
 ## How the app finds an update
 
@@ -9,10 +11,11 @@ The app and the daemon share one version, from `daemon/package.json`. The Mac
 sends its version in `hello` each time the app connects, and the app compares
 it with its own:
 
-- **The Mac is newer**, after `brew upgrade kite`: the session list shows
+- **The Mac is newer**, after [its update](#updating-the-daemon): the session list shows
   "Kite 0.2.0 is available", with **Update** and **Later**.
-- **The app is newer:** the banner says to run `brew upgrade kite`, then
-  `kite restart`, on that Mac.
+- **The app is newer:** the banner says how to upgrade that computer: on a Mac
+  with `brew upgrade kite`, then `kite restart`, and on Linux by running the
+  installer again.
 - **Later** or **Hide** hides the banner until a Mac reports another version.
   With several Macs, the banner follows the current one.
 
@@ -58,18 +61,30 @@ and **Download**, which opens the APK link in the browser to install by hand.
 The app declares `REQUEST_INSTALL_PACKAGES` for this, and
 `UPDATE_PACKAGES_WITHOUT_USER_ACTION` for installing without a prompt.
 
-## Updating the Mac
+## Updating the daemon
+
+Phones see the new version once they next connect to that computer.
+
+On a Mac:
 
 ```sh
 brew upgrade kite && kite restart
 ```
 
 A release updates the formula in `zhan9san/tap`, so `brew upgrade` finds it.
-Phones see the new version once they next connect to that Mac.
 
-`kite restart` asks launchd to stop the daemon and start it again, so it also
-works from a Claude session you started on the phone, which ends the session's
-turn while the phone reconnects. `brew services restart kite` does not: it
+On Linux, run the installer again:
+
+```sh
+curl -fsSL https://github.com/zhan9san/kite/releases/latest/download/install-linux.sh | sh
+```
+
+It replaces Kite only after every download matches its checksum and the new
+version runs, then runs `kite restart` if the service is running.
+
+`kite restart` asks launchd, or systemd on Linux, to stop the daemon and start
+it again, so it also works from a Claude session you started on the phone, which
+ends the session's turn while the phone reconnects. On a Mac, `brew services restart kite` does not: it
 stops the daemon, which ends every process the daemon started, `brew` itself
 included when it runs from such a session, so the daemon never starts again.
 
