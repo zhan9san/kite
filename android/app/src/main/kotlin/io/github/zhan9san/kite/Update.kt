@@ -34,7 +34,7 @@ sealed interface UpdateState {
     /** The Mac runs a newer Kite than this app. */
     data class Available(val version: String) : UpdateState
 
-    /** This app is newer than the Mac, which needs `brew upgrade kite`. */
+    /** This app is newer than the Mac, which needs upgrading. */
     data class MacBehind(val version: String) : UpdateState
 
     data class Downloading(val version: String, val percent: Int?) : UpdateState

@@ -1,38 +1,52 @@
 # Kite
 
-Use Claude Code on your Mac from your Android phone.
+Use Claude Code on your Mac or Linux computer from your Android phone.
 
-Kite is an Android app and a small daemon on your Mac. The daemon runs Claude
-Code with your own settings, plugins and sign-in. The phone shows the chat as
-it streams and answers Claude's approvals and questions. The phone never signs
-in to Claude, and it reaches the Mac over
+Kite is an Android app and a small daemon on your computer. The daemon runs
+Claude Code with your own settings, plugins and sign-in. The phone shows the
+chat as it streams and answers Claude's approvals and questions. The phone never
+signs in to Claude, and it reaches the computer over
 [Tailcat](https://github.com/tailscale/tailcat), so it works on mobile data
 with no ports opened.
 
-Why "Kite"? Claude Code flies on your Mac, and your phone holds the string.
+Why "Kite"? Claude Code flies on your computer, and your phone holds the string.
 
 | Your chats | Claude at work | Your approval |
 | --- | --- | --- |
 | ![Session list][sessions] | ![A chat][chat] | ![An approval card][approval] |
 
 > [!WARNING]
-> Kite is an early beta, and it is remote access to your Mac: whoever holds a
+> Kite is an early beta, and it is remote access to your computer: whoever holds a
 > paired phone can run commands there as you. Sessions start in Claude Code's
 > auto mode, so many tool calls run without asking you first. If you lose the
-> phone, run `kite devices` and `kite devices revoke <id>` on the Mac.
+> phone, run `kite devices` and `kite devices revoke <id>` on the
+> computer.
 
 ## Quick start
 
-You need a Mac with Claude Code installed and signed in, and
-[Homebrew](https://brew.sh); and a phone with Android 8.0 or later.
+You need a computer with Claude Code installed and signed in, and a phone with
+Android 8.0 or later.
 
-On the Mac:
+On a Mac, with [Homebrew](https://brew.sh):
 
 ```sh
 brew install zhan9san/tap/kite
 brew services start kite
 kite pair
 ```
+
+On Linux, x86-64 or ARM64 with systemd and glibc 2.28 or later (RHEL 8,
+Debian 10, Ubuntu 20.04):
+
+```sh
+curl -fsSL https://github.com/zhan9san/kite/releases/latest/download/install-linux.sh | sh
+~/.local/bin/kite install
+~/.local/bin/kite pair
+```
+
+This needs no root. If `kite install` says that Kite stops when you log out, run
+the `loginctl` command it prints. If the computer reaches the internet only
+through a proxy, set `HTTPS_PROXY` in your shell's startup files.
 
 On the phone:
 
@@ -46,17 +60,19 @@ On the phone:
    Approve its tool calls on the phone.
 
 `kite status` shows what the daemon is doing, and `kite logs` follows its log.
-`kite stop` stops it, and Claude's work with it, until your next login or
-`kite start`. Only the Mac can start it again, not the phone.
+`kite stop` stops it, and Claude's work with it, until your next login
+(on Linux, the next boot) or `kite start`. Only the computer can start it again,
+not the phone.
 
-To add another Mac, set it up the same way and run `kite pair` there. On the
-phone, tap the Mac's name at the top, then **Manage Macs** and **Add a Mac**.
-The Mac's name switches between Macs, and **Manage Macs** also renames or
-removes them.
+To add another computer, set it up the same way and run `kite pair` there. On
+the phone, tap the computer's name at the top, then **Manage computers** and
+**Add a computer**. The computer's name switches between computers, and
+**Manage computers** also renames or removes them.
 
 The phone can start sessions in any folder in your home folder. To keep it to
-one folder, set `root` in `~/Library/Application Support/Kite/config.json`,
-for example `{ "root": "~/code" }`, then run `kite restart`.
+one folder, set `root` in `~/Library/Application Support/Kite/config.json`, or
+`~/.config/kite/config.json` on Linux, for example `{ "root": "~/code" }`, then
+run `kite restart`.
 
 ## Not there yet
 
@@ -70,8 +86,16 @@ for example `{ "root": "~/code" }`, then run `kite restart`.
 
 ## Updating
 
+On a Mac:
+
 ```sh
 brew upgrade kite && kite restart
+```
+
+On Linux, run the installer again. It restarts Kite if it is running:
+
+```sh
+curl -fsSL https://github.com/zhan9san/kite/releases/latest/download/install-linux.sh | sh
 ```
 
 Then open Kite on the phone: it offers the matching update at the top of the

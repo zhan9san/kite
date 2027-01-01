@@ -2,7 +2,7 @@
   "name": "kite-daemon",
   "version": "0.2.11",
   "private": true,
-  "description": "Kite's Mac daemon: runs Claude Code for the Kite phone app",
+  "description": "Kite's daemon: runs Claude Code for the Kite phone app",
   "license": "MIT",
   "type": "module",
   "bin": {

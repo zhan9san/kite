@@ -86,6 +86,11 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: node dist/cli.js version
+      - name: Install it as on a Linux computer
+        run: |
+          node scripts/package.mjs "$RUNNER_TEMP/kite-daemon.tar.gz"
+          node scripts/linux-installer.mjs "$RUNNER_TEMP/kite-daemon.tar.gz" "file://$RUNNER_TEMP/kite-daemon.tar.gz" "$RUNNER_TEMP/install-linux.sh"
+          ../.github/scripts/check-linux-install.sh "$RUNNER_TEMP/install-linux.sh" "$(jq -r .version package.json)"
 
   # Installs this build with the tap's own formula, as the next release will.
   # A change to the files Kite ships needs a matching change to that formula.

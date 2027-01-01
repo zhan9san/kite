@@ -21,7 +21,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 
 /**
- * A paired computer running the Kite daemon: a Mac today. [id] is the
+ * A paired computer running the Kite daemon: a Mac or a Linux machine. [id] is the
  * daemon's host ID, missing for daemons from before it had one. [label] is a
  * name given on the phone, which wins over the [name] the daemon reports.
  */

@@ -78,7 +78,7 @@ export class Manager {
   /** The root's real path. Fails while the root is missing, and finds it once it appears. */
   async root(): Promise<string> {
     this.realRoot ??= await realpath(this.deps.root).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === "ENOENT") throw new Error(`the root folder ${tilde(this.deps.root)} does not exist on this Mac`);
+      if (error.code === "ENOENT") throw new Error(`the root folder ${tilde(this.deps.root)} does not exist on this computer`);
       throw error;
     });
     return this.realRoot;

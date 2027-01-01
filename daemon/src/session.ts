@@ -195,7 +195,7 @@ export class Session {
       })
       .finally(() => (this.rereading = undefined));
     const data = (await this.rereading).get(id);
-    if (!data) throw new Error("that picture is no longer on this Mac");
+    if (!data) throw new Error("that picture is no longer on this computer");
     this.deps.pictures.put(this.id, id, data);
     return data;
   }

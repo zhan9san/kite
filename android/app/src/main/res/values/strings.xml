@@ -3,12 +3,15 @@
     <string name="app_name">Kite</string>
 
     <!-- Pairing -->
-    <string name="pair_subtitle">Claude Code on your Mac, from your phone.</string>
-    <string name="pair_step_install">Install Kite on your Mac</string>
-    <string name="pair_step_install_other">Install Kite on the other Mac</string>
-    <string name="pair_step_install_text">It needs Claude Code, signed in, and Homebrew.</string>
+    <string name="pair_subtitle">Claude Code on your computer, from your phone.</string>
+    <string name="pair_step_install">Install Kite on your computer</string>
+    <string name="pair_step_install_other">Install Kite on the other computer</string>
+    <string name="pair_step_install_text">It needs Claude Code, signed in. A Mac also needs Homebrew.</string>
+    <string name="pair_on_mac">On a Mac</string>
+    <string name="pair_on_linux">On Linux</string>
+    <string name="pair_install_commands_linux" translatable="false">curl -fsSL https://github.com/zhan9san/kite/releases/latest/download/install-linux.sh | sh\n~/.local/bin/kite install</string>
     <string name="pair_install_commands" translatable="false">brew install zhan9san/tap/kite\nbrew services start kite</string>
-    <string name="pair_step_pair">Run kite pair on the Mac</string>
+    <string name="pair_step_pair">Run kite pair on the computer</string>
     <string name="pair_step_pair_text">It shows a QR code.</string>
     <string name="pair_command" translatable="false">kite pair</string>
     <string name="pair_step_scan">Scan the code with this phone</string>
@@ -17,19 +20,19 @@
     <string name="pair_paste_label">The link kite pair prints</string>
     <string name="pair_paste_hint" translatable="false">kite://pair?…</string>
     <string name="pair_button">Pair</string>
-    <string name="pair_working">Pairing with your Mac…</string>
-    <string name="pair_check_code">On the Mac, kite pair asks you to confirm. Type y there only if it shows this code:</string>
+    <string name="pair_working">Pairing with your computer…</string>
+    <string name="pair_check_code">On the computer, kite pair asks you to confirm. Type y there only if it shows this code:</string>
     <string name="pair_offer_title">Pair with %1$s?</string>
-    <string name="pair_offer_text">A link asked Kite to pair with this Mac. Continue only if you just ran kite pair on your own Mac: a paired Mac gets everything you send from Kite.</string>
+    <string name="pair_offer_text">A link asked Kite to pair with this computer. Continue only if you just ran kite pair on your own computer: a paired computer gets everything you send from Kite.</string>
     <string name="pair_scanner_error">Could not open the scanner: %1$s. Paste the link instead.</string>
-    <string name="pair_bad_link">That is not a Kite pairing link. Run kite pair on your Mac and scan its QR code.</string>
+    <string name="pair_bad_link">That is not a Kite pairing link. Run kite pair on your computer and scan its QR code.</string>
     <string name="pair_failed">Pairing failed</string>
 
     <!-- Connection -->
     <string name="connected">Connected</string>
     <string name="connecting">Connecting…</string>
     <string name="offline">Offline</string>
-    <string name="cant_reach">Can\'t reach %1$s. Make sure the Mac is awake, online and running Kite.</string>
+    <string name="cant_reach">Can\'t reach %1$s. Make sure the computer is awake, online and running Kite.</string>
     <string name="close">Close</string>
     <string name="net_direct">Direct</string>
     <string name="net_relay">Relay</string>
@@ -39,7 +42,7 @@
     <string name="net_connection">Connection</string>
     <string name="net_latency">Latency</string>
     <string name="net_phone">Phone network</string>
-    <string name="net_last_reply">Last reply from Mac</string>
+    <string name="net_last_reply">Last reply from computer</string>
     <string name="net_wifi">Wi-Fi</string>
     <string name="net_cellular">Cellular</string>
     <string name="net_other">Other</string>
@@ -60,8 +63,8 @@
     <string name="new_session">New chat</string>
     <string name="sessions_empty_title">No chats yet</string>
     <string name="sessions_empty_text">Tap New chat to ask Claude about one of your projects.</string>
-    <string name="sessions_waiting">Connecting to your Mac…</string>
-    <string name="active_elsewhere">in use on your Mac</string>
+    <string name="sessions_waiting">Connecting to your computer…</string>
+    <string name="active_elsewhere">in use on your computer</string>
     <string name="all">All</string>
     <string name="needs_you">Needs you</string>
     <string name="today">Today</string>
@@ -72,24 +75,24 @@
     <string name="status_running">Claude is working…</string>
     <string name="status_waiting">Waiting for your answer</string>
     <string name="warn_title">Open in Kite?</string>
-    <string name="warn_text">This chat changed %1$s, so it may still be open in a terminal on your Mac. Using it in both places at once can mix up the conversation.</string>
+    <string name="warn_text">This chat changed %1$s, so it may still be open in a terminal on your computer. Using it in both places at once can mix up the conversation.</string>
     <string name="open_anyway">Open anyway</string>
     <string name="cancel">Cancel</string>
-    <string name="switch_mac">Switch Mac</string>
-    <string name="add_mac">Add a Mac</string>
-    <string name="manage_macs">Manage Macs</string>
-    <string name="macs">Macs</string>
+    <string name="switch_mac">Switch computer</string>
+    <string name="add_mac">Add a computer</string>
+    <string name="manage_macs">Manage computers</string>
+    <string name="macs">Computers</string>
     <string name="current">Current</string>
     <string name="own_name">Its own name: %1$s</string>
     <string name="mac_options">Options for %1$s</string>
     <string name="rename">Rename</string>
-    <string name="rename_title">Rename Mac</string>
+    <string name="rename_title">Rename computer</string>
     <string name="rename_hint">Leave empty to use its own name, %1$s.</string>
     <string name="save">Save</string>
     <string name="remove_title">Remove %1$s?</string>
-    <string name="remove_text">The phone forgets this Mac. To remove the phone on the Mac too, run kite devices revoke there.</string>
+    <string name="remove_text">The phone forgets this computer. To remove the phone on the computer too, run kite devices revoke there.</string>
     <string name="remove">Remove</string>
-    <string name="key_lost">This phone\'s key could no longer be decrypted, so it has a new one. Pair each Mac again, and on each remove the old entry with kite devices revoke.</string>
+    <string name="key_lost">This phone\'s key could no longer be decrypted, so it has a new one. Pair each computer again, and on each remove the old entry with kite devices revoke.</string>
     <string name="about">About</string>
     <string name="about_title">About Kite</string>
     <string name="about_app">This app</string>
@@ -100,12 +103,12 @@
     <string name="checking">Checking…</string>
     <string name="up_to_date">Kite is up to date.</string>
     <string name="ready_to_install">Kite %1$s is ready to install.</string>
-    <string name="upgrade_mac_first">Kite %1$s is out. Upgrade %2$s first: run brew upgrade kite, then kite restart. The update then shows here.</string>
+    <string name="upgrade_mac_first">Kite %1$s is out. Upgrade %2$s first: on a Mac, run brew upgrade kite, then kite restart; on Linux, run the Kite installer again. The update then shows here.</string>
     <string name="check_failed">Could not check for updates: %1$s</string>
     <string name="debug_no_updates">Debug builds do not install updates.</string>
     <string name="source_code">Source code</string>
     <string name="license">License (MIT)</string>
-    <string name="update_available">Kite %1$s is available. Your Mac already runs it.</string>
+    <string name="update_available">Kite %1$s is available. Your computer already runs it.</string>
     <string name="update">Update</string>
     <string name="later">Later</string>
     <string name="hide">Hide</string>
@@ -113,7 +116,7 @@
     <string name="update_installing">Installing Kite %1$s. Kite closes while it installs; open it again afterwards.</string>
     <string name="update_failed">Could not update to Kite %1$s: %2$s</string>
     <string name="update_download">Download</string>
-    <string name="update_mac_behind">This Mac runs Kite %1$s, older than this app. On the Mac, run brew upgrade kite, then kite restart.</string>
+    <string name="update_mac_behind">This computer runs Kite %1$s, older than this app. To upgrade a Mac, run brew upgrade kite on it, then kite restart; on Linux, run the Kite installer again.</string>
     <string name="update_allow">Allow Kite to install apps, then tap Update again.</string>
     <string name="key_unavailable">Could not read this phone\'s key: %1$s</string>
 

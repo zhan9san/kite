@@ -39,13 +39,14 @@ export function parseEnvOutput(output: Buffer | string): Record<string, string> 
  */
 export function loginShellEnv(timeoutMs = 20_000): Promise<Record<string, string>> {
   const user = userInfo();
-  const shell = process.env.SHELL || user.shell || "/bin/zsh";
+  const shell = process.env.SHELL || user.shell || (process.platform === "darwin" ? "/bin/zsh" : "/bin/bash");
   const base: Record<string, string> = {
     HOME: user.homedir,
     USER: user.username,
     LOGNAME: user.username,
     SHELL: shell,
-    PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+    // What a login starts from; on Linux nothing later is sure to add /usr/local/bin.
+    PATH: process.platform === "darwin" ? "/usr/bin:/bin:/usr/sbin:/sbin" : "/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin",
     TERM: "dumb",
     LANG: process.env.LANG || "en_US.UTF-8",
   };

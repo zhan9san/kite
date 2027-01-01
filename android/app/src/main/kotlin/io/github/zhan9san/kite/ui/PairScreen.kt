@@ -53,7 +53,7 @@ import io.github.zhan9san.kite.KiteViewModel
 import io.github.zhan9san.kite.PairingState
 import io.github.zhan9san.kite.R
 
-/** The first screen, and Add a Mac: three steps ending in scanning the QR code kite pair shows. */
+/** The first screen, and Add a computer: three steps ending in scanning the QR code kite pair shows. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PairScreen(model: KiteViewModel) {
@@ -96,8 +96,13 @@ fun PairScreen(model: KiteViewModel) {
                     )
                 }
             }
-            Step(1, stringResource(if (first) R.string.pair_step_install else R.string.pair_step_install_other), stringResource(R.string.pair_step_install_text), stringResource(R.string.pair_install_commands))
-            Step(2, stringResource(R.string.pair_step_pair), stringResource(R.string.pair_step_pair_text), stringResource(R.string.pair_command))
+            Step(1, stringResource(if (first) R.string.pair_step_install else R.string.pair_step_install_other), stringResource(R.string.pair_step_install_text)) {
+                Command(stringResource(R.string.pair_install_commands), stringResource(R.string.pair_on_mac))
+                Command(stringResource(R.string.pair_install_commands_linux), stringResource(R.string.pair_on_linux))
+            }
+            Step(2, stringResource(R.string.pair_step_pair), stringResource(R.string.pair_step_pair_text)) {
+                Command(stringResource(R.string.pair_command))
+            }
             Step(3, stringResource(R.string.pair_step_scan))
             Button(
                 onClick = {
@@ -168,7 +173,7 @@ fun PairScreen(model: KiteViewModel) {
 }
 
 @Composable
-private fun Step(number: Int, title: String, text: String? = null, command: String? = null) {
+private fun Step(number: Int, title: String, text: String? = null, commands: @Composable () -> Unit = {}) {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Box(Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
             Text(number.toString(), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -176,11 +181,16 @@ private fun Step(number: Int, title: String, text: String? = null, command: Stri
         Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             if (text != null) Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (command != null) {
-                Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Text(command, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
-                }
-            }
+            commands()
         }
+    }
+}
+
+/** Commands to type on the computer, under a [label] when there is a choice. */
+@Composable
+private fun Command(command: String, label: String? = null) {
+    if (label != null) Text(label, style = MaterialTheme.typography.labelLarge)
+    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Text(command, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
     }
 }

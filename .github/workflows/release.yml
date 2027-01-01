@@ -78,6 +78,8 @@ jobs:
         run: |
           npm ci --omit=optional  # also builds dist through prepare
           node scripts/package.mjs "$RUNNER_TEMP/kite-daemon.tar.gz"
+          node scripts/linux-installer.mjs "$RUNNER_TEMP/kite-daemon.tar.gz" \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/kite-daemon.tar.gz" "$RUNNER_TEMP/install-linux.sh"
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -87,6 +89,9 @@ jobs:
           notes=$(cat <<EOF
           **Mac:** \`brew install zhan9san/tap/kite\`, or \`brew upgrade kite && kite restart\`.
 
+          **Linux:** \`curl -fsSL https://github.com/$GITHUB_REPOSITORY/releases/latest/download/install-linux.sh | sh\`,
+          also to upgrade.
+
           **Phone:** download \`kite.apk\` below and install it.
 
           kite.apk SHA-256: \`$apk_sha\`
@@ -94,9 +99,9 @@ jobs:
           EOF
           )
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$RUNNER_TEMP/kite.apk" "$RUNNER_TEMP/kite-daemon.tar.gz" --clobber
+            gh release upload "$TAG" "$RUNNER_TEMP/kite.apk" "$RUNNER_TEMP/kite-daemon.tar.gz" "$RUNNER_TEMP/install-linux.sh" --clobber
           else
-            gh release create "$TAG" "$RUNNER_TEMP/kite.apk" "$RUNNER_TEMP/kite-daemon.tar.gz" --verify-tag --title "Kite $VERSION" \
+            gh release create "$TAG" "$RUNNER_TEMP/kite.apk" "$RUNNER_TEMP/kite-daemon.tar.gz" "$RUNNER_TEMP/install-linux.sh" --verify-tag --title "Kite $VERSION" \
               --notes "$notes" --generate-notes
           fi
 
