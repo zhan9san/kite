@@ -97,17 +97,19 @@ gh secret set TAP_DEPLOY_KEY -R zhan9san/kite < key
 rm key key.pub
 ```
 
-## Mac's Tailcat key
+## Computer's Tailcat key
 
-`~/Library/Application Support/tailcat/keys/kite.private.json`, made with a
-fixed region the first time the daemon starts. It is the Mac's identity, and
-the address phones dial comes from it.
+`~/Library/Application Support/tailcat/keys/kite.private.json`, or
+`~/.config/tailcat/keys/kite.private.json` on Linux, made with a fixed region
+the first time the daemon starts. It is the computer's identity, and the address
+phones dial comes from it.
 
 - **Lost:** the daemon makes a new key, with a new address. Run `kite pair`
   and scan it on each phone, which replaces that Mac's old entry.
 - **Leaked:** someone could pose as the Mac to a phone. Delete it with
   `tailcat genkey --key=kite --delete`, run `kite restart`, and
-  pair each phone again.
+  pair each phone again. On Linux, the installer's `tailcat` is
+  `~/.local/share/kite-daemon/bin/tailcat`.
 
 ## Phone's Tailcat key
 
@@ -125,13 +127,14 @@ only paired phones. Removing a Mac in the app keeps it.
   `kite devices revoke <id>`.
 - **Leaked, or the phone is stolen:** run `kite devices revoke <id>` straight
   away on every Mac the phone was paired with. Each daemon drops that phone's
-  connections and stops accepting its key. `~/Library/Logs/Kite/approvals.log`
-  on each Mac shows what any phone approved there.
+  connections and stops accepting its key. `approvals.log`, in
+  [Kite's logs](design.md#files) on each Mac, shows what any phone approved
+  there.
 
 ## Settings and paired phones
 
-`config.json`, `devices.json` and `host-id` in
-`~/Library/Application Support/Kite`. None is secret: `devices.json` holds
+`config.json`, `devices.json` and `host-id`, in the folders that the
+[design](design.md#files) lists. None is secret: `devices.json` holds
 public keys only, and `host-id` is a random value that lets phones recognize
 the Mac. If they are lost, set `root` again and pair each phone again; phones
 still recognize the Mac by its address and replace its old entry.

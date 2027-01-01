@@ -43,7 +43,7 @@ when something is worth knowing:
 - **Connection:** direct or relay
 - **Latency:** the last ping's round trip
 - **Phone network:** Wi-Fi, cellular, other or none
-- **Last reply from Mac:** how long ago
+- **Last reply from computer:** how long ago
 
 **Details** in the "Can't reach" banner keeps the raw error, and adds the last
 path and latency, the phone's network, the time since the last reply, and the

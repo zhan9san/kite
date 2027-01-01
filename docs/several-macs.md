@@ -1,14 +1,14 @@
-# Several Macs
+# Several computers
 
 Part of the [design](design.md). See also
 [Connection and security](security.md).
 
-One phone can pair with several Macs. It uses the same key for each, and each
-Mac's `--allow` list holds that key, so pairing another Mac is the same
-`kite pair` and scan.
+One phone can pair with several computers, Macs or Linux. "Mac" below means
+either. The phone uses the same key for each, and each Mac's `--allow` list
+holds that key, so pairing another Mac is the same `kite pair` and scan.
 
 - The app connects to one Mac at a time, the current one. The Mac's name in
-  the session list's title switches to another Mac; the Macs screen, from
+  the session list's title switches to another Mac; the Computers screen, from
   there or the menu, also adds, renames and removes them. Switching closes
   the connection to the old Mac and goes to the new one's sessions.
 - Each Mac has a host ID, a random value made once and kept in `host-id`. A
@@ -24,5 +24,4 @@ Mac's `--allow` list holds that key, so pairing another Mac is the same
 - A lost or stolen phone has to be revoked on every Mac it was paired with.
 - From milestone 3, a push says which Mac sent it, so opening it switches to
   that Mac.
-- The protocol and the app's code call a Mac a host, so a daemon on another
-  system would need no protocol change.
+- The app's code calls a Mac a host, and the protocol is the same on Linux.
