@@ -2,7 +2,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync } from "node
 import { connect, createServer, type Server, type Socket } from "node:net";
 import { hostname } from "node:os";
 import { createInterface } from "node:readline";
-import { extname } from "node:path";
+import { dirname, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getSessionMessages, listSessions, type Options, query } from "@anthropic-ai/claude-agent-sdk";
 import { type ClaudeInfo, findClaude } from "./claude.ts";
@@ -16,6 +16,9 @@ import type { Subscriber } from "./session.ts";
 import { Awake } from "./sleep.ts";
 import { ensureKey, KEY_NAME, redactAddresses, TailcatServer } from "./tailcat.ts";
 import { VERSION } from "./version.ts";
+
+/** How to get Tailcat, when it is missing. */
+const GET_TAILCAT = process.platform === "darwin" ? "brew install tailcat" : "see https://github.com/tailscale/tailcat/releases";
 
 /** The CLI next to this file: cli.ts when run from source, cli.js once built. */
 const CLI = stablePath(fileURLToPath(new URL(`./cli${extname(import.meta.filename)}`, import.meta.url)));
@@ -139,7 +142,7 @@ export class Daemon {
     if (problem) this.log.error(problem);
     this.manager.start();
     if (!this.tailcat) {
-      this.log.error("tailcat was not found on your login shell's PATH; install it with: brew install tailcat");
+      this.log.error("tailcat was not found on your login shell's PATH; install it: " + GET_TAILCAT);
     } else {
       await ensureKey(this.tailcat, this.env, this.log);
       this.main = this.makeServer(KEY_NAME, this.devices.keys(), ["pipe"], true, "main");
@@ -163,7 +166,8 @@ export class Daemon {
     this.env = await loginShellEnv();
     if (process.env.KITE_HOME) this.env.KITE_HOME = process.env.KITE_HOME;
     this.claude = await findClaude(this.env);
-    this.tailcat = await which("tailcat", this.env.PATH);
+    // The Linux installer puts Tailcat next to the Node.js it brings.
+    this.tailcat = (await which("tailcat", this.env.PATH)) ?? (await which("tailcat", dirname(process.execPath)));
     const claude = this.claude.path ? `${tilde(this.claude.path)} ${this.claude.version ?? "(unknown version)"}` : "not found";
     this.log.info(`environment loaded: claude ${claude}, Agent SDK ${this.claude.sdkVersion}`);
     if (this.claude.warning) this.log.warn(this.claude.warning);
@@ -319,12 +323,12 @@ export class Daemon {
     // Whoever saw the QR code could have used it first, so the person at `kite pair` checks the phone's key.
     const name = deviceName(params.params?.name);
     const code = fingerprint(key);
-    this.log.info(`asking the Mac to confirm ${name} (${code})`);
+    this.log.info(`asking at kite pair to confirm ${name} (${code})`);
     const gone = new Promise<"gone">((resolve) => socket.once("close", () => resolve("gone")));
     const answer = await Promise.race([pairing.confirm(name, code).then((yes) => (yes ? "yes" : "no")), gone]);
     if (answer !== "yes") {
-      this.log.warn(answer === "no" ? `refused ${name} (${code}) on the Mac` : `${name} left before the Mac confirmed it`);
-      reply({ ok: false, error: "Pairing was refused on the Mac. Run kite pair again." });
+      this.log.warn(answer === "no" ? `refused ${name} (${code}) at kite pair` : `${name} left before it was confirmed`);
+      reply({ ok: false, error: "Pairing was refused on the computer. Run kite pair again." });
       socket.end();
       // The code is used up either way.
       if (this.pairing === pairing) this.endPairing(undefined);
@@ -354,7 +358,7 @@ export class Daemon {
   private async startPairing(confirm: Pairing["confirm"]): Promise<Pairing> {
     // One `kite pair` at a time, so a phone's confirmation goes to the terminal that showed its code.
     if (this.pairing || this.startingPairing) throw new Error("kite pair is already running in another terminal");
-    if (!this.tailcat || !this.main) throw new Error("tailcat is not installed; run: brew install tailcat");
+    if (!this.tailcat || !this.main) throw new Error(`tailcat is not installed; install it: ${GET_TAILCAT}`);
     this.startingPairing = true;
     const server = this.makeServer("new", undefined, ["pipe", "--pair"], false, "pairing");
     try {
@@ -391,7 +395,7 @@ export class Daemon {
     if (!device) this.log.info("pairing ended without a phone");
   }
 
-  /** Commands from the `kite` CLI on this Mac. */
+  /** Commands from the `kite` CLI on this computer. */
   private async control(socket: Socket, request: Record<string, unknown>, answers: Answers): Promise<void> {
     try {
       switch (request.cmd) {

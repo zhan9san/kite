@@ -238,7 +238,7 @@ class Link(
     }
 
     private fun failPending() {
-        for (waiting in pending.values) waiting.completeExceptionally(IOException("Disconnected from your Mac"))
+        for (waiting in pending.values) waiting.completeExceptionally(IOException("Disconnected from your computer"))
         pending.clear()
     }
 
@@ -269,7 +269,7 @@ class Link(
     }
 
     suspend fun call(method: String, params: JsonObject = JsonObject(emptyMap()), timeoutMillis: Long = 30_000): JsonElement? {
-        val current = line ?: throw IOException("Not connected to your Mac")
+        val current = line ?: throw IOException("Not connected to your computer")
         val id = "p${ids.incrementAndGet()}"
         val reply = CompletableDeferred<JsonElement?>()
         pending[id] = reply
@@ -312,7 +312,7 @@ class Link(
                 // CancellationException, so only the job itself says whether to stop trying.
                 currentCoroutineContext().ensureActive()
                 _state.value = when {
-                    current?.dead == true -> State.Failed("No reply from the Mac", Stage.Ping)
+                    current?.dead == true -> State.Failed("No reply from the computer", Stage.Ping)
                     else -> State.Failed(error.message ?: error.javaClass.simpleName, if (opened == null) Stage.Connecting else Stage.Open)
                 }
             } finally {
@@ -349,7 +349,7 @@ class Link(
                 Pulse.Step.Dead -> {
                     // Also ends a read or write that is stuck on the dead connection.
                     opened.close()
-                    throw IOException("No reply from the Mac")
+                    throw IOException("No reply from the computer")
                 }
                 Pulse.Step.Ping -> pings += launch { ping() }
                 Pulse.Step.Wait -> Unit

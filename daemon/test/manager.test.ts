@@ -100,7 +100,7 @@ test("in the home folder, the picker leaves out macOS's own folders and doesn't 
 test("a missing root fails with its name, and is found once it appears", async () => {
   const later = join(scratch, "later");
   const m = manager([], { root: later });
-  await assert.rejects(m.list(), /the root folder .*later does not exist on this Mac/);
+  await assert.rejects(m.list(), /the root folder .*later does not exist on this computer/);
   mkdirSync(later);
   assert.deepEqual(await m.list(), []);
 });

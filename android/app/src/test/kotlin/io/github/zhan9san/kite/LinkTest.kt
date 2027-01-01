@@ -89,7 +89,7 @@ class LinkTest {
         assertNotNull(link.health.value.lateSeconds)
         assertEquals(Link.State.Connected, link.state.value)
         delay(4_000)
-        assertEquals(Link.State.Failed("No reply from the Mac", Link.Stage.Ping), link.state.value)
+        assertEquals(Link.State.Failed("No reply from the computer", Link.Stage.Ping), link.state.value)
         assertNull(link.health.value.lateSeconds)
         assertEquals(Path.Relay, link.health.value.path)
         assertTrue(lines.single().closed)
@@ -124,7 +124,7 @@ class LinkTest {
             seen += link.state.value
         }
         delay(500)
-        assertTrue(Link.State.Failed("No reply from the Mac", Link.Stage.Ping) in seen)
+        assertTrue(Link.State.Failed("No reply from the computer", Link.Stage.Ping) in seen)
         assertEquals(Link.State.Connected, link.state.value)
         assertEquals(2, opened.size)
     }

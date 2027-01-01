@@ -11,8 +11,9 @@ import { driftWarning, parseClaudeVersion } from "../src/claude.ts";
 import { Answers } from "../src/daemon.ts";
 import { parseEnvOutput } from "../src/env.ts";
 import { Log } from "../src/log.ts";
-import { fromHomebrew, LAUNCH_AGENT_LABEL, loadedService, servicePid, servicePlist, stablePath, startedBy } from "../src/paths.ts";
+import { fromHomebrew, kitePaths, LAUNCH_AGENT_LABEL, loadedService, servicePid, servicePlist, stablePath, startedBy } from "../src/paths.ts";
 import { encodeFrame, parseFrame } from "../src/protocol.ts";
+import { inService, unitFile } from "../src/systemd.ts";
 import { redactAddresses, serveArgs } from "../src/tailcat.ts";
 import { VERSION } from "../src/version.ts";
 
@@ -122,6 +123,33 @@ test("kite stop knows when the daemon started it", () => {
   assert.ok(!startedBy(300, 200, processes));
   assert.ok(!startedBy(999, 200, processes));
   assert.ok(!startedBy(5, 200, "5 6\n6 5\n"));
+});
+
+test("each system keeps Kite's files where its programs do, unless KITE_HOME is set", () => {
+  const mac = kitePaths({}, "darwin");
+  assert.match(mac.config, /\/Library\/Application Support\/Kite\/config\.json$/);
+  assert.match(mac.log, /\/Library\/Logs\/Kite\/kite\.log$/);
+  const linux = kitePaths({ XDG_STATE_HOME: "/elsewhere" }, "linux");
+  assert.match(linux.socket, /\/\.local\/state\/kite\/kite\.sock$/);
+  assert.match(linux.log, /\/\.local\/state\/kite\/logs\/kite\.log$/);
+  assert.match(linux.config, /\/\.config\/kite\/config\.json$/);
+  for (const platform of ["darwin", "linux"] as const) {
+    const custom = kitePaths({ KITE_HOME: "/k" }, platform);
+    assert.deepEqual([custom.socket, custom.config, custom.log], ["/k/kite.sock", "/k/config.json", "/k/logs/kite.log"]);
+  }
+});
+
+test("the systemd unit quotes paths", () => {
+  const unit = unitFile("/home/me/100% $x/node", '/home/me/a "b" $x/cli.js', "/k %h");
+  assert.match(unit, /^ExecStart="\/home\/me\/100%% \$x\/node" "\/home\/me\/a \\"b\\" \$\$x\/cli\.js" daemon$/m);
+  assert.match(unit, /^Environment="KITE_HOME=\/k %%h"$/m);
+  assert.doesNotMatch(unitFile("/n", "/c"), /Environment/);
+});
+
+test("kite stop knows a chat's commands by their control group", () => {
+  assert.ok(inService("0::/user.slice/user-1000.slice/user@1000.service/app.slice/kite.service\n"));
+  assert.ok(!inService("0::/user.slice/user-1000.slice/session-3.scope\n"));
+  assert.ok(!inService("0::/system.slice/not-kite.service\n"));
 });
 
 test("a command says so when the daemon is not running, without a stack trace", () => {

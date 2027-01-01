@@ -6,15 +6,16 @@ import { dirname } from "node:path";
 import { createInterface, type Interface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { fromHomebrew, kitePaths, LAUNCH_AGENT_LABEL, loadedService, servicePid, servicePlist, stablePath, startedBy, tilde } from "./paths.ts";
+import * as systemd from "./systemd.ts";
 import { VERSION } from "./version.ts";
 
-const USAGE = `kite: use Claude Code on this Mac from the Kite phone app
+const USAGE = `kite: use Claude Code on this computer from the Kite phone app
 
   kite daemon               run the daemon in this terminal
-  kite install              run the daemon at login, as a LaunchAgent
-  kite uninstall            remove the LaunchAgent
+  kite install              run the daemon at login, and on Linux at boot
+  kite uninstall            undo kite install
   kite start                start the daemon again after kite stop
-  kite stop [--force]       stop the daemon until the next login or kite start
+  kite stop [--force]       stop the daemon until the next login, boot or kite start
   kite restart              restart the daemon, also from a chat on the phone
   kite pair                 show a QR code to pair a phone
   kite devices              list paired phones
@@ -26,6 +27,7 @@ const USAGE = `kite: use Claude Code on this Mac from the Kite phone app
 `;
 
 const paths = kitePaths();
+const linux = process.platform === "linux";
 
 type Reply = { ok: boolean; result?: any; error?: string };
 
@@ -375,15 +377,15 @@ async function main(): Promise<void> {
       spawn("tail", ["-n", "50", "-F", paths.log], { stdio: "inherit" });
       return;
     case "install":
-      return install();
+      return linux ? systemd.install(paths) : install();
     case "uninstall":
-      return uninstall();
+      return linux ? systemd.uninstall(paths) : uninstall();
     case "start":
-      return start();
+      return linux ? systemd.start(paths) : start();
     case "stop":
-      return stop(args.includes("--force"));
+      return linux ? systemd.stop(args.includes("--force")) : stop(args.includes("--force"));
     case "restart":
-      return restart();
+      return linux ? systemd.restart() : restart();
     case "version":
     case "--version":
       console.log(VERSION);

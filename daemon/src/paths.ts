@@ -13,9 +13,12 @@ export interface Paths {
   log: string;
   approvals: string;
   launchAgent: string;
+  /** The systemd user service, on Linux. */
+  unit: string;
 }
 
 export const LAUNCH_AGENT_LABEL = "io.github.zhan9san.kite";
+export const SYSTEMD_UNIT = "kite.service";
 
 /** The LaunchAgents that can run the daemon: Homebrew's, under its current and its older name, and kite install's. */
 export const SERVICE_LABELS = ["sh.brew.kite", "homebrew.mxcl.kite", LAUNCH_AGENT_LABEL];
@@ -47,21 +50,29 @@ export function startedBy(pid: number, ancestor: number, processes: string): boo
   return false;
 }
 
-export function kitePaths(env: NodeJS.ProcessEnv = process.env): Paths {
+/**
+ * On Linux these are the XDG defaults. The XDG variables are not read: the
+ * service may not have the ones your shell sets, and the daemon and the kite
+ * command must agree on where the socket is.
+ */
+export function kitePaths(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): Paths {
   const home = homedir();
   const custom = env.KITE_HOME;
-  const state = custom ?? join(home, "Library", "Application Support", "Kite");
-  const logs = custom ? join(custom, "logs") : join(home, "Library", "Logs", "Kite");
+  const mac = platform === "darwin";
+  const state = custom ?? (mac ? join(home, "Library", "Application Support", "Kite") : join(home, ".local", "state", "kite"));
+  const logs = !custom && mac ? join(home, "Library", "Logs", "Kite") : join(state, "logs");
+  const config = custom || mac ? state : join(home, ".config", "kite");
   return {
     state,
     logs,
     socket: join(state, "kite.sock"),
-    config: join(state, "config.json"),
+    config: join(config, "config.json"),
     devices: join(state, "devices.json"),
     hostId: join(state, "host-id"),
     log: join(logs, "kite.log"),
     approvals: join(logs, "approvals.log"),
     launchAgent: join(home, "Library", "LaunchAgents", `${LAUNCH_AGENT_LABEL}.plist`),
+    unit: join(home, ".config", "systemd", "user", SYSTEMD_UNIT),
   };
 }
 
